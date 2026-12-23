@@ -5,10 +5,10 @@ The outbound system for marketing agencies: a landing page and the app behind it
 | Path | What it is |
 | --- | --- |
 | `index.html` | The public landing page. Its buttons and "Sign in" link go to the app. |
-| `app/` | The app: magic-link sign-in, approval, Stripe plans, admin, and the workspace tools (a guided setup that drafts answers from the agency's website; prospects added by website, imported from a CSV, or suggested by a weekly web search capped at 25; emails with Open in Gmail; one-page assets; tracker). Plain HTML and JavaScript, no build step. |
+| `app/` | The app: magic-link sign-in, approval, Stripe plans, admin, and the workspace tools (setup that researches the agency from its website and invents a value idea for its type of customer; prospects found through Moltsets or web search, up to 25 a week, added by website, or imported from a CSV; a custom sequence for each one across email, LinkedIn and phone; one-page pieces; tracker). Plain HTML and JavaScript, no build step. |
 | `app/config.js` | The Supabase Project URL and publishable key. The only settings that live in this repository. |
 | `supabase/migrations/` | The database: tables, row-level security, approval and usage-limit functions. |
-| `supabase/functions/` | Server functions: `ai` (Claude writing), `create-checkout`, `billing-portal`, `stripe-webhook`, `notify` (request and approval emails). |
+| `supabase/functions/` | Server functions: `ai` (research, ideas, people search and writing, with its prompts in `prompts.ts`), `create-checkout`, `billing-portal`, `stripe-webhook`, `notify` (request and approval emails). |
 | `SETUP.md` | Step-by-step setup for Supabase, email sending, Claude, Stripe and going live. |
 
 GitHub Pages serves `index.html` and `app/` straight from the `main` branch.

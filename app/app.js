@@ -4,6 +4,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const CFG = window.CP_CONFIG || {};
 
+// The original fixed menu. New workspaces lead with an idea made for them
+// (asset.id "play"); these stay so earlier workspaces keep working.
 const ASSETS = [
   { id: 'messaging', name: 'Messaging clarity audit', fits: 'Messaging, brand and copywriting agencies',
     deliverable: 'One page: what a first-time visitor understands in five seconds, the single biggest gap, and what clearer would look like.',
@@ -56,10 +58,10 @@ const STEPS = [
     why: "Keeps your weekly suggestions off companies you'd turn down anyway.",
     example: 'Pre-launch startups with no customers yet, and anyone who wants it done in a week.' },
   { keys: ['notice'], need: ['notice'], title: "When you look at a prospect, what's the first thing you notice that's wrong?",
-    why: 'This becomes the opening line of email 1, so use the words you would say out loud.',
+    why: 'It shapes your idea and how the first email opens, so use the words you would say out loud.',
     example: 'The homepage talks about features and never says who it is for or what problem it solves.' },
   { keys: ['giveaway'], need: [], title: 'What would you happily give away on a first call?',
-    why: 'It shapes the value asset you lead with: something useful they get before you ask for anything.',
+    why: 'It shapes the idea you lead with: something useful they get before you ask for anything.',
     example: 'A five-minute read of their homepage and the one line I would change first.' },
   { keys: ['proof', 'voice'], need: [], title: 'Make the emails sound like you',
     why: 'Both are optional. Real results make the emails stronger, and 2 or 3 emails you have sent make the drafts match your voice.' },
@@ -68,7 +70,7 @@ const SUGGEST_WEEKLY = 25;
 const CHECKLIST = ['Kickoff call held', 'Targeting agreed and written down', 'Voice samples collected', 'Test batch of 5 reviewed together', 'Weekly review time booked'];
 const PLANS = [
   { id: 'app', name: 'The app', cta: 'Start with the app', price: '$300', blurb: 'For agencies that want to run it themselves.',
-    items: ['Setup questions and a value asset recommendation', 'One finding and three emails for every prospect', 'Full one-page assets to send when they reply', 'A tracker for sent, replies and calls booked'] },
+    items: ['Research on your agency, and value ideas made for your type of customer', 'Up to 25 best-fit prospects a week', 'A custom sequence for each one: emails, LinkedIn messages and a call opener', 'Finished one-pagers to send when they reply', 'A tracker for sent, replies and calls booked'] },
   { id: 'coaching', name: 'App + coaching', cta: 'Start with coaching', price: '$1,500', blurb: 'For agencies that want a guide in their corner.', main: true,
     items: ['Everything in the app', 'A 1:1 onboarding call to set your targeting and voice', 'Guided setup, with coach prompts and a kickoff recap', 'A weekly review of your prospects and drafts', 'Help responding to the replies you get'] },
 ];
@@ -77,8 +79,8 @@ const WEEK_TARGET = 15;
 let sb = null;
 const state = {
   phase: 'loading', user: null, profile: null, workspaces: [], wsId: null, prospects: [],
-  open: null, view: 'setup', toasts: [], menu: null, sheet: null, filter: 'all', q: '', emailTab: 0, loadingWs: false, focusDrawer: false, busy: false, confirm: null, sentTo: '', adminRows: null, confirming: false,
-  setup: null, autoRec: null, addMode: null, csv: null,
+  open: null, view: 'setup', toasts: [], menu: null, sheet: null, filter: 'all', q: '', touch: null, loadingWs: false, focusDrawer: false, busy: false, confirm: null, sentTo: '', adminRows: null, confirming: false,
+  setup: null, autoPlays: null, addMode: null, csv: null, people: null, picks: null,
 };
 const queues = {};
 
@@ -106,6 +108,14 @@ function h(tag, attrs, ...kids) {
 const str = (v) => (v == null ? '' : String(v));
 const esc = (s) => str(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const assetById = (id) => ASSETS.find((a) => a.id === id) || null;
+// What this workspace leads with: its own idea, or one from the old menu.
+const assetOf = (w) => {
+  const a = w?.asset;
+  if (!a) return null;
+  if (a.id === 'play') return a.name ? { ...a, paste: 'Paste the text of their homepage and anything else public that helps: a product page, a recent post, a job ad.' } : null;
+  const m = assetById(a.id);
+  return m ? { ...a, ...m } : null;
+};
 const ws = () => state.workspaces.find((w) => w.id === state.wsId) || null;
 const hasAccess = (p) => !!p && p.status === 'approved' && (p.is_admin || p.comped || ['active', 'trialing'].includes(p.subscription_status || ''));
 function field(id, label, control, hint) {
@@ -114,11 +124,13 @@ function field(id, label, control, hint) {
 // What the working card shows for each AI task. The steps advance on a timer
 // paced to how long the task usually takes; the last one stays until it's done.
 const WORK = {
-  prefill: { secs: 18, hint: 'This usually takes about 20 seconds.', steps: ['Reading what you gave us', 'Pulling out what you sell and who you serve', 'Drafting your answers'] },
+  brief: { secs: 50, hint: 'Good research takes a minute or so.', steps: ['Reading your website, page by page', 'Looking up your company', 'Checking what the web says about you', 'Working out who you serve best', 'Writing it all up'] },
+  plays: { secs: 30, hint: 'This usually takes under a minute.', steps: ['Thinking like your customer', 'Finding what they would actually want', 'Checking you can make each one from public information', 'Putting the strongest one first'] },
+  people: { secs: 5, hint: 'Just a few seconds.', steps: ['Looking up who works there', 'Putting the best contact first'] },
   polish: { secs: 6, hint: 'Just a few seconds.', steps: ['Reading your notes', 'Tightening the wording', "Making sure nothing's made up"] },
-  research: { secs: 24, hint: 'This usually takes under a minute.', steps: ['Reading their site', 'Looking for the one clear gap', 'Checking the quote against their words', 'Writing three emails in your voice'] },
-  find: { secs: 55, hint: 'This usually takes about a minute.', steps: ['Searching the web for companies like your best clients', 'Checking each one against your ideal client', 'Scoring the best fits', 'Making sure every company is real'] },
-  recommend: { secs: 12, hint: 'This usually takes about 15 seconds.', steps: ['Reading your answers', 'Matching you to the right value asset', 'Checking your answers for gaps'] },
+  research: { secs: 45, hint: 'This usually takes about a minute.', steps: ['Reading their site', 'Looking for the one clear gap', 'Checking for recent news', 'Writing the emails, LinkedIn messages and call opener'] },
+  find: { secs: 60, hint: 'This usually takes about a minute.', steps: ['Searching the web for companies like your best clients', 'Checking each one against your ideal client', 'Scoring the best fits', 'Making sure every company is real'] },
+  findPeople: { secs: 30, hint: 'This usually takes under a minute.', steps: ['Turning your ideal client into a search', 'Finding real people who match', 'Checking for a good work email', 'Scoring the best fits'] },
   asset: { secs: 20, hint: 'This usually takes about 20 seconds.', steps: ['Laying out the page', 'Writing each section', 'Adding a simple next step'] },
   recap: { secs: 10, hint: 'This usually takes about 10 seconds.', steps: ['Reading your coach notes', 'Writing the recap'] },
 };
@@ -213,15 +225,21 @@ async function createWs(name, example) {
       ideal: 'B2B software companies with 20 to 200 staff. We sell to the head of marketing or the founder.',
       notFit: 'Pre-launch startups with no customers yet.',
       notice: 'The homepage talks about features and never says who it is for or what problem it solves.',
-      giveaway: 'A five-minute read of their homepage and the one thing I would change.', proof: '', voice: '' };
-    row.asset = { id: 'messaging', why: 'Set by hand for this example. Use the button below to get a recommendation from your own answers.', lookFor: [], openingAngle: '' };
+      giveaway: 'A five-minute read of their homepage and the one thing I would change.', proof: '', voice: '', _done: true };
+    row.asset = { id: 'play', name: "Your homepage through a buyer's eyes",
+      deliverable: 'One page showing what a first-time buyer understands in five seconds, where they get lost, and the question they leave with.',
+      problem: 'Buyers leave without understanding what the product does, so demo requests stay flat.',
+      why: 'A head of marketing is too close to the page to see it fresh. This gives them something to forward to the founder.',
+      lookFor: ['A headline that could belong to any competitor', 'No mention of who it is for', 'More than one main button at the top'],
+      openingAngle: 'Quote their headline, then say what a buyer would take from it.', sample: '', conversation: 'It opens a conversation about their message, which is what the $12,000 project fixes.',
+      question: 'Want me to send the page over?', outline: ['What a buyer sees first', 'Where they get lost', 'The question they leave with'] };
   }
   busy(true, 'Creating your workspace...');
   try {
     const { data, error } = await sb.from('workspaces').insert(row).select().single();
     if (error) throw error;
     state.workspaces.push(data);
-    state.wsId = data.id; state.prospects = []; state.open = null;
+    state.wsId = data.id; state.prospects = []; state.open = null; state.setup = null;
     rememberWs(data.id);
     if (example) {
       const { data: p, error: pe } = await sb.from('prospects').insert({
@@ -231,7 +249,8 @@ async function createWs(name, example) {
       if (!pe) state.prospects = [p];
     }
     go('setup');
-  } catch (e) { saveFailed(e); } finally { busy(false); }
+    return data;
+  } catch (e) { saveFailed(e); return null; } finally { busy(false); }
 }
 async function deleteWs(w) {
   busy(true, 'Deleting...');
@@ -261,7 +280,8 @@ async function invoke(name, body) {
 }
 async function ask(label, task, data, opts = {}) {
   if (state.busy) return null;
-  busy(true, label, WORK[task]);
+  setNotice(''); // old messages are about the last thing, not this one
+  busy(true, label, WORK[opts.work || task]);
   try {
     const out = await invoke('ai', { task, data });
     return out?.result ?? null;
@@ -271,66 +291,98 @@ async function ask(label, task, data, opts = {}) {
     return null;
   } finally { busy(false); }
 }
-const promptData = (w, extra) => ({ intake: w.intake || {}, asset: w.asset || null, ...extra });
-const prospectData = (p) => ({ company: p.company, contact: p.contact, role: p.role, url: p.url, notes: p.notes, material: p.material });
+const promptData = (w, extra) => ({ intake: w.intake || {}, asset: w.asset || null, brief: w.brief || null, ...extra });
+const prospectData = (p) => ({ company: p.company, contact: p.contact, role: p.role, url: p.url, notes: p.notes, material: p.material, person: p.person || null });
 // "Acme Ops | Home" -> "Acme Ops"
 const nameFromTitle = (t) => str(t).split(/\s[|\u2013\u2014:-]\s|\s\|/)[0].trim().slice(0, 200);
 const domainOf = (u) => {
   let t = str(u).trim(); if (!t) return '';
   if (!/^https?:\/\//i.test(t)) t = 'https://' + t;
-  try { return new URL(t).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; }
+  try { const d = new URL(t).hostname.toLowerCase().replace(/^www\./, ''); return d.includes('.') ? d : ''; } catch { return ''; }
+};
+// A person's LinkedIn page, tidied, or '' if it isn't one.
+const profileUrl = (v) => {
+  let t = str(v).trim(); if (!t) return '';
+  if (!/^https?:\/\//i.test(t)) t = 'https://' + t;
+  try { const u = new URL(t); return /(^|\.)linkedin\.com$/i.test(u.hostname) && /^\/in\/[^/]/.test(u.pathname) ? ('https://www.linkedin.com' + u.pathname).slice(0, 500) : ''; } catch { return ''; }
 };
 const isEmail = (e) => /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i.test(str(e).trim());
 
-async function recommendAsset() {
-  const w = ws(); if (!w) return;
-  const r = await ask('Choosing your value asset.', 'recommend', promptData(w));
-  if (!r) return;
-  await saveWs(w, { asset: { id: r.assetId, why: r.why, lookFor: r.lookFor, openingAngle: r.openingAngle, runnerUpId: r.runnerUpId, runnerUpWhy: r.runnerUpWhy, sharpen: r.sharpen || [] } });
-  render();
+// Asks once whether people search is connected, so the screens can say what to expect.
+async function loadFeatures() {
+  try { const out = await invoke('ai', { task: 'status' }); state.people = !!out?.result?.people; render(); } catch { /* the app works either way */ }
 }
-async function prefillFromSite(w, url, notes) {
-  const label = url ? 'Reading your website' + (notes ? ' and your notes' : '') + ' and drafting your answers.' : 'Drafting your answers from your notes.';
-  const r = await ask(label, 'prefill', { url, notes }, {
-    fix: (e) => (e.code === 'site_unreadable' ? e.message.replace(/ Paste the page text instead\.$/, '') + ' Skip this step and type your answers instead.' : e.message),
-  });
+const proofText = (rows) => (rows || []).map((x) => x.claim).join('\n');
+async function researchCompany(w, url, notes) {
+  const label = url ? 'Learning everything we can about ' + domainOf(url) + '.' : 'Learning about your agency from your notes.';
+  const r = await ask(label, 'brief', { url, notes });
   if (!r) return false;
-  const intake = { ...(w.intake || {}), website: r.site?.url || url || str(w.intake?.website), brainDump: str(notes).slice(0, 8000) };
+  const old = w.intake || {}, intake = { ...old, website: r.url || url || str(old.website), brainDump: str(notes).slice(0, 8000) };
   const drafted = { ...(intake._drafted || {}) };
+  // Fill what's empty or still our own draft. Never overwrite what they wrote.
   for (const [k, v] of Object.entries(r.answers || {})) {
-    if (v && !str(intake[k]).trim()) { intake[k] = v; drafted[k] = true; }
+    if (v && (!str(intake[k]).trim() || drafted[k])) { intake[k] = v; drafted[k] = true; }
   }
-  intake._drafted = drafted;
-  await saveWs(w, { intake });
+  // Proof only counts with a source, so the answer mirrors the sourced list.
+  if (drafted.proof || !str(intake.proof).trim()) { intake.proof = proofText(r.brief?.proof); if (intake.proof) drafted.proof = true; else delete drafted.proof; }
+  intake._drafted = drafted; intake._checked = false;
+  const first = r.brief?.customerTypes?.[0];
+  intake.focus = first ? first.name : '';
+  if (first?.ideal && drafted.ideal) intake.ideal = first.ideal;
+  const fields = { intake, brief: r.brief };
+  if (intake.agency && (w.name === domainOf(url) || w.name === 'New workspace')) fields.name = intake.agency.slice(0, 120);
+  await saveWs(w, fields);
   return r.warning || true; // a warning to show once the next screen is up
-
+}
+const playsOf = (w) => (Array.isArray(w.plays) ? w.plays : []);
+async function inventPlays(w, steer) {
+  const seen = playsOf(w);
+  const r = await ask(seen.length ? 'Coming up with three more.' : 'Coming up with ideas your customers would want.', 'plays', promptData(w, { asset: null, steer: str(steer).slice(0, 1500), seen: seen.map((x) => x.name) }));
+  if (!r?.plays?.length) return false;
+  await saveWs(w, { plays: [...r.plays, ...seen].slice(0, 9) });
+  render(); window.scrollTo(0, 0);
+  return true;
 }
 async function researchProspect(p) {
   const w = ws(); if (!w) return;
-  if (!str(p.material).trim() && !domainOf(p.url)) { setNotice("Add their website or paste their material first. The finding has to come from something real."); return; }
-  const label = str(p.material).trim() ? 'Reading the material and drafting three emails.' : 'Reading ' + domainOf(p.url) + ' and drafting three emails.';
-  const r = await ask(label, 'research', promptData(w, { prospect: prospectData(p) }));
+  if (!str(p.material).trim() && !domainOf(p.url)) { setNotice('Add their website or paste their material first. The outreach has to come from something real.'); return; }
+  const who = str(p.contact).trim() ? p.contact + ' at ' + p.company : p.company;
+  const r = await ask('Writing custom outreach for ' + who + '.', 'research', promptData(w, { prospect: prospectData(p) }));
   if (!r) return;
   const extra = {};
   if (r.material) extra.material = r.material;
   if (r.siteTitle && (!str(p.company).trim() || p.company === domainOf(p.url))) extra.company = nameFromTitle(r.siteTitle) || p.company;
-  if (!r.enough) await saveProspect(p, { ...extra, missing: r.missing, finding: null, emails: null });
-  else await saveProspect(p, { ...extra, missing: '', finding: r.finding, emails: r.emails, status: ['New', 'Suggested'].includes(p.status) ? 'Drafted' : p.status });
+  if (!r.enough) await saveProspect(p, { ...extra, missing: r.missing, finding: null, emails: null, sequence: null });
+  else {
+    await saveProspect(p, { ...extra, missing: '', finding: r.finding, emails: null, sequence: r.sequence, asset: null, status: ['New', 'Suggested'].includes(p.status) ? 'Drafted' : p.status });
+    state.touch = null;
+  }
   render();
 }
 async function findBestFits() {
-  const w = ws(); if (!w) return;
-  const r = await ask('Finding your best-fit companies.', 'find', { workspaceId: w.id });
-  if (!r) return;
+  const w = ws(); if (!w) return false;
+  const r = await ask(state.people ? 'Finding people you should talk to.' : 'Finding your best-fit companies.', 'find', { workspaceId: w.id }, { work: state.people ? 'findPeople' : 'find' });
+  if (!r) return false;
   const fresh = (r.added || []).filter((x) => x.workspace_id === w.id && !state.prospects.some((p) => p.id === x.id));
   state.prospects = [...fresh, ...state.prospects];
-  setNotice(fresh.length ? 'Found ' + fresh.length + ' new best-fit ' + (fresh.length === 1 ? 'company' : 'companies') + '. Add the ones you like to your prospects.'
-    : 'No new strong matches this time. Try again later, or make your ideal client in Setup a little broader.', fresh.length ? 'success' : 'info');
+  const n = fresh.length, people = r.via === 'people';
+  setNotice(n ? 'Found ' + n + ' new ' + (people ? (n === 1 ? 'person' : 'people') : (n === 1 ? 'company' : 'companies')) + ' who fit. Pick one and we write their outreach.'
+    : 'No new strong matches this time. Try making your ideal client in Setup a little broader.', n ? 'success' : 'info');
+  render();
+  return true;
+}
+// Looks up who to talk to at a company we already have.
+async function findPerson(p) {
+  const w = ws(); if (!w) return;
+  const r = await ask('Finding the right person at ' + p.company + '.', 'people', { workspaceId: w.id, url: p.url });
+  if (!r) return;
+  state.picks = { id: p.id, rows: r.people || [] };
+  if (!state.picks.rows.length) setNotice("We couldn't find anyone there. Add a contact yourself if you know one.", 'info');
   render();
 }
 async function buildAsset(p) {
   const w = ws(); if (!w || !p.finding) return;
-  const r = await ask('Building the full asset.', 'asset', promptData(w, { prospect: prospectData(p), finding: p.finding }));
+  const r = await ask('Making the finished piece.', 'asset', promptData(w, { prospect: prospectData(p), finding: p.finding }));
   if (!r) return;
   await saveProspect(p, { asset: r });
   render();
@@ -432,6 +484,7 @@ async function loadAccount() {
   else if (!hasAccess(q)) state.phase = 'plans';
   else {
     state.phase = 'app';
+    if (state.people === null) loadFeatures();
     try { await loadWorkspaces(); } catch (e) { console.error(e); setNotice('Your workspaces could not be loaded. Refresh the page to try again.'); }
   }
   render();
@@ -457,6 +510,9 @@ const ICONS = {
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
   mail: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+  linkedin: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M8 11v5.5M8 7.6v.1M12 16.5V11M12 13.5c0-1.6 1-2.6 2.3-2.6s2.2 1 2.2 2.6v3"/>',
+  phone: '<path d="M6 3.5h3l1.5 4-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4 1.5v3a1.6 1.6 0 0 1-1.7 1.6A15 15 0 0 1 4.4 5.2 1.6 1.6 0 0 1 6 3.5z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>',
   logout: '<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15M10 16l4-4-4-4M14 12H4"/>',
@@ -645,7 +701,7 @@ function wsMenu() {
       state.workspaces.map((x) => h('button', { type: 'button', role: 'menuitemradio', 'aria-current': String(x.id === state.wsId),
         onclick: () => { state.menu = null; if (x.id !== state.wsId) switchWs(x.id); else render(); } }, x.name)),
       h('hr'),
-      h('button', { type: 'button', role: 'menuitem', onclick: () => { state.menu = null; state.wsId = null; state.prospects = []; go('setup'); } }, icon('plus'), 'New workspace')));
+      h('button', { type: 'button', role: 'menuitem', onclick: () => { state.menu = null; state.wsId = null; state.prospects = []; state.setup = null; go('setup'); } }, icon('plus'), 'New workspace')));
   }
   return box;
 }
@@ -700,12 +756,12 @@ function overlays() {
   const w = ws();
   if (state.view === 'prospects' && w) {
     const p = state.open && state.prospects.find((x) => x.id === state.open);
-    if (p) box.append(h('div', { class: 'scrim', onclick: closeOverlay }), prospectDrawer(p, assetById(w.asset?.id) || ASSETS[0]));
+    if (p) box.append(h('div', { class: 'scrim', onclick: closeOverlay }), prospectDrawer(p, assetOf(w) || ASSETS[0]));
     if (state.sheet === 'add') box.append(h('div', { class: 'scrim', onclick: closeOverlay }), addDialog(w));
   }
   return box;
 }
-function closeOverlay() { state.open = null; state.sheet = null; state.confirm = null; render(); }
+function closeOverlay() { state.open = null; state.sheet = null; state.confirm = null; state.picks = null; render(); }
 document.addEventListener('click', (e) => { if (state.menu && !e.target.closest('.anchor')) { state.menu = null; render(); } });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || state.busy) return;
@@ -714,27 +770,26 @@ document.addEventListener('keydown', (e) => {
 });
 
 function viewWelcome() {
-  const name = h('input', { type: 'text', id: 'new-ws-name', placeholder: 'Agency or client name' });
-  const start = () => { const n = name.value.trim(); if (!n) { name.focus(); return; } createWs(n, false); };
-  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); start(); } });
-  return h('div', { class: 'sheet', style: 'max-width:640px' },
-    h('div', { class: 'empty', style: 'padding:12px 0 0' }, clerk(true),
-      h('h1', { text: state.workspaces.length ? 'Add a workspace' : 'Set up your first workspace' }),
-      h('p', { class: 'muted', style: 'font-size:15px', text: 'A workspace holds one agency: its ideal client, its voice, the value asset it leads with, and its prospects.' })),
-    field('new-ws-name', 'Name this workspace', name),
+  const first = !state.workspaces.length;
+  return h('div', { class: 'wizard-wrap' }, stageTabs(null, 'start'), viewSetupStart(null),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'primary', onclick: start }, 'Create workspace'),
-      h('button', { type: 'button', onclick: () => createWs('', true) }, 'Try it with example data'),
-      state.workspaces.length ? h('button', { type: 'button', class: 'quiet', onclick: () => switchWs(state.workspaces[0].id) }, 'Cancel') : null));
+      h('button', { type: 'button', class: 'quiet', onclick: () => createWs('', true) }, 'Look around with example data'),
+      first ? null : h('button', { type: 'button', class: 'quiet', onclick: () => switchWs(state.workspaces[0].id) }, 'Cancel')));
 }
 
-// ---------- setup: a guided walkthrough, then a summary ----------
+// ---------- setup: your company, your idea, your prospects, then a summary ----------
+const NEEDED = ['agency', 'sender', 'sells', 'ideal'];
+const FREE_MAIL = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|pm|gmx|zoho|fastmail|hey)\./i;
+const workDomain = () => { const d = str(state.user?.email).split('@')[1] || ''; return d && !FREE_MAIL.test(d) ? d : ''; };
 function firstSetupStep(w) {
   const i = w.intake || {};
   if (i._done) return null;
-  if (!i.website && !FIELDS.some((f) => str(i[f.k]).trim())) return 'start';
-  const n = STEPS.findIndex((st) => st.need.some((k) => !str(i[k]).trim()));
-  return n === -1 ? 'plan' : n;
+  if (assetOf(w)) return 'people';
+  if (w.brief && !i._checked) return 'brief';
+  if (NEEDED.every((k) => str(i[k]).trim())) return 'ideas';
+  if (w.brief) return 'brief';
+  if (!FIELDS.some((f) => str(i[f.k]).trim())) return 'start';
+  return STEPS.findIndex((st) => st.need.some((k) => !str(i[k]).trim()));
 }
 function goStep(step, extra) {
   state.setup = { ...state.setup, step, nudge: null, suggest: null, focus: true, ...(extra || {}) };
@@ -767,58 +822,195 @@ function modeSwitch(w) {
       h('button', { type: 'button', 'aria-pressed': String(guided), onclick: () => { saveWs(w, { mode: 'guided' }); render(); } }, 'With a coach')),
     h('span', { class: 'muted', text: guided ? 'Coach prompts show under each question.' : 'Running this on a call? Switch to coach prompts.' }));
 }
+// The three stages, drawn as file tabs. Finished ones can be reopened.
+function stageTabs(w, step) {
+  const at = step === 'ideas' ? 1 : step === 'people' ? 2 : 0;
+  const i = w?.intake || {}, ready = NEEDED.every((k) => str(i[k]).trim());
+  const open = [w ? (w.brief || ready ? 'brief' : null) : null, ready ? 'ideas' : null, assetOf(w) ? 'people' : null];
+  const done = [ready && at > 0, !!assetOf(w) && at > 1, false];
+  return h('ol', { class: 'stages', 'aria-label': 'Setup stages' }, [['Your company', 'Company'], ['Your idea', 'Idea'], ['Your prospects', 'Prospects']].map(([label, short], n) => {
+    const inner = [h('span', { class: 'n', 'aria-hidden': 'true', text: done[n] ? '' : String(n + 1) }), h('span', { class: 'long', text: label }), h('span', { class: 'short', 'aria-hidden': 'true', text: short })];
+    return h('li', { class: (n === at ? 'now' : '') + (done[n] ? ' done' : ''), 'aria-current': n === at ? 'step' : null },
+      n !== at && open[n] ? h('button', { type: 'button', 'aria-label': label, onclick: () => goStep(open[n], { returnTo: null }) }, inner) : h('span', { class: 'tab' }, inner));
+  }));
+}
 function viewSetup(w) {
   if (!w.intake) w.intake = {};
   if (!state.setup || state.setup.ws !== w.id) state.setup = { ws: w.id, step: firstSetupStep(w), nudge: null, nudged: {}, focus: true };
   const st = state.setup;
   if (st.step === null) return viewSetupSummary(w);
-  const total = STEPS.length, at = st.step === 'start' ? 0 : st.step === 'plan' ? total : st.step;
-  const frame = h('div', { class: 'wizard-wrap' },
-    h('div', { class: 'row between' },
-      h('span', { class: 'label', text: st.step === 'start' ? 'Getting started' : st.step === 'plan' ? 'All seven steps done' : Math.round((at / total) * 100) + '% done' }),
-      w.intake._done ? h('button', { type: 'button', class: 'quiet small', onclick: () => goStep(null, { returnTo: null }) }, 'Exit setup') : null),
-    h('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(at), 'aria-label': 'Setup progress' },
-      h('span', { style: 'width:' + Math.max(3, Math.round((at / total) * 100)) + '%' })));
-  const body = st.step === 'start' ? viewSetupStart(w) : st.step === 'plan' ? viewSetupPlan(w) : viewSetupQuestion(w, st.step);
+  const editing = st.returnTo === 'summary';
+  const frame = h('div', { class: 'wizard-wrap' });
+  if (w.intake._done) frame.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: 'quiet small', onclick: () => goStep(null, { returnTo: null }) }, 'Back to your setup')));
+  const body = st.step === 'start' ? viewSetupStart(w) : st.step === 'brief' ? viewSetupBrief(w) : st.step === 'ideas' ? viewSetupIdeas(w)
+    : st.step === 'people' ? viewSetupPeople(w) : viewSetupQuestion(w, st.step);
+  if (!editing) frame.appendChild(stageTabs(w, st.step));
   frame.appendChild(body);
-  if (st.step !== 'plan') frame.appendChild(modeSwitch(w));
+  if (st.step === 'brief' || typeof st.step === 'number') frame.appendChild(modeSwitch(w));
   if (st.focus) {
     st.focus = false;
-    setTimeout(() => { const el = document.querySelector('#main .wizard input, #main .wizard textarea'); if (el) el.focus(); }, 0);
+    // Only where typing is the next thing to do, so phones don't pop the keyboard over a page to read.
+    if (st.step === 'start' || typeof st.step === 'number') setTimeout(() => { const el = document.querySelector('#main .wizard input, #main .wizard textarea'); if (el) el.focus(); }, 0);
   }
   return frame;
 }
 function viewSetupStart(w) {
-  const i = w.intake, back = state.setup.returnTo === 'summary';
-  const url = h('input', { type: 'url', id: 'site-url', value: str(i.website), placeholder: 'youragency.com', autocomplete: 'url' });
-  const notes = h('textarea', { id: 'brain-dump', class: 'big', value: back ? '' : str(i.brainDump),
-    placeholder: "Who you help, what you sell and what it costs, the clients you love and the ones you don't, what you spot first when you look at a prospect. Messy is fine." });
-  const draft = async () => {
+  const i = w?.intake || {}, again = !!w?.brief || !!w?.intake?._done;
+  const url = h('input', { type: 'url', id: 'site-url', value: str(i.website) || (state.workspaces.length > (w ? 1 : 0) ? '' : workDomain()), placeholder: 'youragency.com', autocomplete: 'url' });
+  const notes = h('textarea', { id: 'brain-dump', class: 'big', value: str(i.brainDump),
+    placeholder: "Your best clients, what you charge, results you're proud of, who you'd rather not work with. Messy is fine." });
+  const start = async () => {
     const v = url.value.trim(), n = notes.value.trim();
-    if (v && !domainOf(v)) { url.focus(); setNotice('That website address does not look right. Try something like youragency.com.'); return; }
-    if (!v && n.length < 20) { url.focus(); setNotice('Add your website, or a few sentences about your agency, and the app drafts your answers.'); return; }
-    const done = await prefillFromSite(w, v, n);
-    if (!done) return;
-    goStep(back ? null : 0, back ? { returnTo: null } : {});
-    if (typeof done === 'string') setNotice(done);
+    if (v && !domainOf(v)) { url.focus(); setNotice('That website address does not look right. Try something like youragency.com.', 'error'); return; }
+    if (!v && n.length < 20) { url.focus(); setNotice('Add your website, or a few sentences about your agency.', 'error'); return; }
+    const target = w || await createWs(domainOf(v) || 'New workspace');
+    if (!target) return;
+    if (!w) await saveWs(target, { intake: { ...target.intake, website: v, brainDump: n.slice(0, 8000) } });
+    const done = await researchCompany(target, v, n);
+    if (!done) { if (!w) render(); return; }
+    goStep('brief', { returnTo: null });
+    if (typeof done === 'string') setNotice(done, 'info');
   };
-  url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); draft(); } });
+  const typeIt = async () => {
+    const v = url.value.trim(), n = notes.value.trim(), target = w || await createWs(domainOf(v) || 'New workspace');
+    if (!target) return;
+    if (v || n) saveWs(target, { intake: { ...target.intake, ...(domainOf(v) ? { website: v } : {}), ...(n ? { brainDump: n.slice(0, 8000) } : {}) } });
+    goStep(0, { ws: target.id, nudged: {} });
+  };
+  url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); start(); } });
   return h('div', { class: 'sheet wizard' },
-    h('p', { class: 'hand', text: back ? 'Draft again' : "Let's get you set up." }),
-    h('h1', { class: 'wiz', text: back ? 'Draft your answers again' : 'Start with your website, your words, or both' }),
-    h('p', { text: back ? 'The app fills in any answers that are still empty. It never overwrites what you wrote.'
-      : "The app reads them and drafts every answer, so you're checking instead of writing. Seven short steps, about five minutes." }),
+    h('h1', { class: 'wiz', text: again ? 'Research your company again' : "What's your website?" }),
+    h('p', { text: again ? 'We read your site again and update anything you have not edited yourself.'
+      : "That's all we need to start. We read your site, look you up, and come back with what you sell, who you're best for and what you can prove." }),
     field('site-url', 'Your website', url),
-    field('brain-dump', 'Or just tell us about your agency (optional)', notes,
-      'Type it, or tap the microphone on your phone keyboard and talk. Two minutes of rambling beats twenty minutes of forms.'),
+    h('details', { open: !!str(i.brainDump).trim() }, h('summary', { text: 'Tell us something your website doesn\'t say' }),
+      h('label', { for: 'brain-dump', class: 'sr', text: 'Anything your website does not say' }), notes,
+      h('p', { class: 'muted', style: 'margin-top:6px', text: 'Tap the microphone on your phone keyboard and talk if that is easier.' })),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'primary', onclick: draft }, 'Draft my answers'),
-      back ? h('button', { type: 'button', onclick: () => goStep(null, { returnTo: null }) }, 'Back to setup')
-        : h('button', { type: 'button', class: 'quiet', onclick: () => {
-          const v = url.value.trim(), n = notes.value.trim();
-          if (v || n) saveWs(w, { intake: { ...w.intake, ...(v ? { website: v } : {}), ...(n ? { brainDump: n.slice(0, 8000) } : {}) } });
-          goStep(0);
-        } }, "Skip, I'll type my answers")));
+      h('button', { type: 'button', class: 'primary', onclick: start }, 'Research my company'),
+      again ? h('button', { type: 'button', onclick: () => goStep(w.intake._done ? null : 'brief', { returnTo: null }) }, 'Cancel')
+        : h('button', { type: 'button', class: 'quiet', onclick: typeIt }, "I'll type it in myself")));
+}
+const hostList = (urls) => [...new Set(urls.map(domainOf).filter(Boolean))];
+// One editable answer: label, "drafted" badge, Improve with AI, and any question we have about it.
+function answerField(w, k, opts = {}) {
+  const f = FIELD[k], i = w.intake, st = state.setup, id = 'f-' + k, drafted = !!i._drafted?.[k];
+  const c = f.line ? h('input', { type: 'text', id, value: str(i[k]), placeholder: f.ph || '' })
+    : h('textarea', { id, class: f.big ? 'big' : '', value: str(i[k]), placeholder: f.ph || '' });
+  c.addEventListener('input', () => {
+    i[k] = c.value;
+    if (i._drafted?.[k]) { i._drafted = { ...i._drafted }; delete i._drafted[k]; $('drafted-' + k)?.remove(); }
+    const ai = $('ai-' + k); if (ai) ai.textContent = c.value.trim() ? 'Improve with AI' : 'Suggest an answer';
+  });
+  c.addEventListener('change', () => saveWs(w, { intake: { ...i } }));
+  const gap = drafted || !str(i[k]).trim() ? (w.brief?.gaps || []).find((g) => g.field === k) : null;
+  const sg = st.suggest && st.suggest.k === k ? st.suggest : null;
+  return h('div', { class: 'col answer-field' },
+    h('div', { class: 'row between' }, h('label', { for: id, text: opts.label || f.label }),
+      POLISH.includes(k) ? h('button', { type: 'button', class: 'ai small', id: 'ai-' + k, onclick: () => improveAnswer(w, k) }, str(i[k]).trim() ? 'Improve with AI' : 'Suggest an answer')
+        : drafted ? h('span', { class: 'badge', id: 'drafted-' + k, text: 'We found this' }) : null),
+    gap ? h('p', { class: 'ask', text: gap.question }) : null,
+    c,
+    sg ? suggestionCard(w, k, sg) : null,
+    st.nudge?.k === k ? h('div', { class: 'nudge', role: 'status' }, h('b', { text: 'Quick thought: ' }), st.nudge.msg) : null,
+    w.mode === 'guided' && f.coach ? h('div', { class: 'coach' }, h('b', { text: 'Coach: ' }), f.coach) : null);
+}
+function viewSetupBrief(w) {
+  const i = w.intake, b = w.brief || {}, st = state.setup;
+  const types = b.customerTypes || [], proof = b.proof || [], pages = b.pages || [], facts = b.facts || {};
+  const main = ['agency', 'sender', 'sells', 'ideal'];
+  (b.gaps || []).forEach((g) => { if (FIELD[g.field] && !main.includes(g.field)) main.push(g.field); });
+  const more = ['notFit', 'notice', 'giveaway', 'proof', 'voice'].filter((k) => !main.includes(k));
+  const outside = hostList(proof.map((x) => x.source)).filter((d) => d !== domainOf(i.website));
+  const from = [pages.length ? 'Read ' + pages.length + (pages.length === 1 ? ' page' : ' pages') + ' of your site' : '', outside.length ? 'found you on ' + outside.slice(0, 3).join(', ') : ''].filter(Boolean).join(' and ');
+  const pickType = (t) => {
+    const ours = i._drafted?.ideal || types.some((x) => x.ideal === i.ideal) || !str(i.ideal).trim();
+    i.focus = t.name;
+    if (t.ideal && ours) i.ideal = t.ideal;
+    saveWs(w, { intake: { ...i } }); render();
+  };
+  const next = () => {
+    const empty = main.find((k) => NEEDED.includes(k) && !str(i[k]).trim());
+    if (empty) { st.nudge = { k: empty, msg: k2msg(empty) }; render(); $('f-' + empty)?.focus(); return; }
+    for (const k of ['sells', 'ideal']) {
+      const msg = nudgeFor(k, i[k]);
+      if (msg && st.nudged[k] !== str(i[k]).trim()) { st.nudged[k] = str(i[k]).trim(); st.nudge = { k, msg }; render(); $('f-' + k)?.focus(); return; }
+    }
+    saveWs(w, { intake: { ...i, _drafted: {}, _checked: true } });
+    goStep('ideas');
+  };
+  const k2msg = (k) => (k === 'sender' ? 'Who signs these emails? A first name is enough.' : 'Add a line here, even a rough one.');
+  const box = h('div', { class: 'sheet wizard' },
+    h('h1', { class: 'wiz', text: w.brief ? "Here's what we learned" : 'Your company' }),
+    b.summary ? h('p', { class: 'lead', text: b.summary }) : null,
+    from || facts.size || facts.location ? h('p', { class: 'muted', text: [from ? from + '.' : '', [facts.location, facts.size ? facts.size + ' people' : ''].filter(Boolean).join(', ').replace(/.$/, '$&.')].filter(Boolean).join(' ') }) : null);
+  if (types.length > 1) {
+    box.appendChild(h('div', { class: 'col' }, h('h2', { id: 'types-h', text: 'Who do you want more of?' }),
+      h('div', { class: 'types', role: 'radiogroup', 'aria-labelledby': 'types-h' }, types.map((t) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(i.focus === t.name), onclick: () => pickType(t) },
+        h('b', { text: t.name }), t.problem ? h('span', { text: t.problem }) : null)))));
+  }
+  box.appendChild(h('div', { class: 'grid2' }, answerField(w, 'agency'), answerField(w, 'sender', { label: 'Your first name' })));
+  main.slice(2).forEach((k) => box.appendChild(answerField(w, k)));
+  if (proof.length) box.appendChild(h('div', { class: 'col' }, h('h2', { text: 'Proof we found' }),
+    h('p', { class: 'muted', text: 'Remove anything out of date. We only use what you keep.' }),
+    h('ul', { class: 'proofs' }, proof.map((x, n) => h('li', {}, h('span', {}, x.claim + ' ', h('a', { href: x.source, target: '_blank', rel: 'noopener noreferrer', text: domainOf(x.source) })),
+      h('button', { type: 'button', class: 'quiet icon-only', 'aria-label': 'Remove: ' + x.claim, onclick: () => {
+        const left = proof.filter((_, m) => m !== n);
+        if (str(i.proof) === proofText(proof)) i.proof = proofText(left);
+        saveWs(w, { brief: { ...b, proof: left }, intake: { ...i } }); render();
+      } }, icon('close')))))));
+  box.appendChild(h('details', { class: 'more', open: more.includes(st.suggest?.k) || more.includes(st.nudge?.k) || st.moreOpen, ontoggle: (e) => { st.moreOpen = e.target.open; } },
+    h('summary', { text: 'Sharpen it further (optional)' }), h('div', { class: 'stack' }, more.map((k) => answerField(w, k)))));
+  box.appendChild(h('div', { class: 'row' },
+    h('button', { type: 'button', class: 'primary', onclick: next }, playsOf(w).length ? 'Save and see my ideas' : 'Looks right, show me ideas'),
+    h('button', { type: 'button', class: 'quiet', onclick: () => goStep('start', { returnTo: null }) }, w.brief ? 'Research again' : 'Research my website')));
+  return box;
+}
+function playCard(w, x, best) {
+  const lead = w.asset?.id === 'play' && w.asset.name === x.name;
+  const choose = async () => {
+    await saveWs(w, { asset: { id: 'play', ...x } });
+    if (w.intake._done) { goStep(null, { returnTo: null }); setNotice('You now lead with "' + x.name + '". New outreach uses it from here.', 'success'); } else goStep('people');
+  };
+  return h('article', { class: 'play' + (best ? ' best' : '') },
+    best ? h('p', { class: 'hand', text: "We'd start with this one." }) : null,
+    h('h2', { text: x.name }), h('p', { text: x.deliverable }),
+    h('dl', {}, x.why ? [h('dt', { text: "Why they'd want it" }), h('dd', { text: x.why })] : null,
+      x.conversation ? [h('dt', { text: 'The conversation it starts' }), h('dd', { text: x.conversation })] : null),
+    h('details', {}, h('summary', { text: 'See how it works' }), h('div', { class: 'col', style: 'gap:10px' },
+      x.lookFor?.length ? h('div', { class: 'col' }, h('b', { text: 'What we look for in each prospect' }), h('ul', { class: 'plain' }, x.lookFor.map((t) => h('li', { text: t })))) : null,
+      x.sample ? h('div', { class: 'col' }, h('b', { text: 'How the first email could open' }), h('p', { class: 'sample', text: x.sample })) : null,
+      x.question ? h('p', {}, h('b', { text: 'It ends by asking: ' }), x.question) : null)),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: best ? 'primary' : '', onclick: choose }, lead ? 'Keep leading with this' : 'Lead with this')));
+}
+function viewSetupIdeas(w) {
+  const all = playsOf(w), i = w.intake;
+  if (!all.length && state.autoPlays !== w.id) { state.autoPlays = w.id; setTimeout(() => inventPlays(w), 0); }
+  const steer = h('textarea', { id: 'steer', placeholder: 'For example: make it about their hiring, or I want to send a teardown of their pricing page.' });
+  const box = h('div', { class: 'sheet wizard' },
+    h('h1', { class: 'wiz', text: all.length ? 'What will you send them first?' : 'Your idea' }),
+    h('p', { text: 'Pick something useful to make for each prospect, before you ask for anything. We make a custom version for every one of them.' }),
+    i.focus ? h('p', { class: 'muted' }, 'Built for ', h('b', { text: i.focus }), '. ', h('button', { type: 'button', class: 'linkish', onclick: () => goStep('brief') }, 'Change')) : null);
+  if (!all.length) { box.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => inventPlays(w) }, 'Come up with ideas'), h('button', { type: 'button', onclick: () => goStep('brief') }, 'Back'))); return box; }
+  box.appendChild(h('div', { class: 'plays' }, all.slice(0, 3).map((x, n) => playCard(w, x, n === 0))));
+  if (all.length > 3) box.appendChild(h('details', {}, h('summary', { text: 'Earlier ideas (' + (all.length - 3) + ')' }), h('div', { class: 'plays' }, all.slice(3).map((x) => playCard(w, x, false)))));
+  box.appendChild(h('div', { class: 'block soft' }, field('steer', 'Not quite? Point us in a direction, or describe your own idea', steer),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'ai', onclick: () => inventPlays(w, steer.value.trim()) }, 'Give me three more'))));
+  return box;
+}
+function viewSetupPeople(w) {
+  const i = w.intake, a = assetOf(w);
+  const done = () => { saveWs(w, { intake: { ...w.intake, _done: true } }); state.setup = { ...state.setup, step: null, returnTo: null }; };
+  return h('div', { class: 'sheet wizard' },
+    h('h1', { class: 'wiz', text: "Now let's find the right people" }),
+    h('p', { text: state.people ? 'We search for real decision makers who match, look for a checked work email and their LinkedIn, and rank them by fit. You choose who to write to.'
+      : 'We search for companies who match and rank them by fit. You choose who to write to.' }),
+    h('dl', { class: 'plan-lines' },
+      h('dt', { text: 'Looking for' }), h('dd', {}, h('span', { text: str(i.ideal) }), h('button', { type: 'button', class: 'linkish', onclick: () => goStep('brief') }, 'Change')),
+      h('dt', { text: 'Leading with' }), h('dd', {}, h('b', { text: a?.name || '' }), h('button', { type: 'button', class: 'linkish', onclick: () => goStep('ideas') }, 'Change'))),
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'primary', onclick: async () => { done(); go('prospects'); await findBestFits(); } }, 'Find my first prospects'),
+      h('button', { type: 'button', onclick: () => { done(); go('prospects'); openAdd('one'); } }, "I'll add my own")));
 }
 const POLISH = ['sells', 'ideal', 'notFit', 'notice', 'giveaway', 'proof'];
 async function improveAnswer(w, k) {
@@ -856,7 +1048,7 @@ function viewSetupQuestion(w, n) {
   const drafted = i._drafted || {};
   const improve = (k) => improveAnswer(w, k);
   const box = h('div', { class: 'sheet wizard' },
-    h('p', { class: 'label', text: 'Step ' + (n + 1) + ' of ' + STEPS.length }),
+    st.returnTo ? null : h('p', { class: 'label', text: 'Question ' + (n + 1) + ' of ' + STEPS.length }),
     h('h1', { class: 'wiz', text: step.title }),
     h('p', { class: 'muted', text: step.why }));
   const next = () => {
@@ -871,12 +1063,8 @@ function viewSetupQuestion(w, n) {
     }
     const empty = step.need.find((k) => !str(i[k]).trim());
     if (empty) { st.nudge = { k: empty, msg: 'Add an answer, even a rough one. You can change it any time.' }; render(); return; }
-    // An answer they've just worked on no longer needs the "sharpen" prompt.
-    if (w.asset?.sharpen?.some((x) => step.keys.includes(x.field))) {
-      saveWs(w, { asset: { ...w.asset, sharpen: w.asset.sharpen.filter((x) => !step.keys.includes(x.field)) } });
-    }
-    if (st.returnTo) goStep(st.returnTo === 'summary' ? null : 'plan', { returnTo: null });
-    else goStep(n + 1 < STEPS.length ? n + 1 : 'plan');
+    if (st.returnTo) goStep(null, { returnTo: null });
+    else { if (n + 1 >= STEPS.length) saveWs(w, { intake: { ...i, _checked: true } }); goStep(n + 1 < STEPS.length ? n + 1 : 'ideas'); }
   };
   step.keys.forEach((k) => {
     const f = FIELD[k], id = 'f-' + k;
@@ -907,83 +1095,37 @@ function viewSetupQuestion(w, n) {
   if (step.example) box.appendChild(h('p', { class: 'muted' }, h('b', { text: 'Example: ' }), step.example));
   const last = n === STEPS.length - 1, editing = !!st.returnTo;
   box.appendChild(h('div', { class: 'row' },
-    h('button', { type: 'button', class: 'primary', onclick: next }, editing ? 'Save' : last ? 'See my plan' : 'Next'),
-    editing ? h('button', { type: 'button', onclick: () => goStep(st.returnTo === 'summary' ? null : 'plan', { returnTo: null }) }, 'Cancel')
+    h('button', { type: 'button', class: 'primary', onclick: next }, editing ? 'Save' : last ? 'Show me ideas' : 'Next'),
+    editing ? h('button', { type: 'button', onclick: () => goStep(null, { returnTo: null }) }, 'Cancel')
       : h('button', { type: 'button', onclick: () => goStep(n === 0 ? 'start' : n - 1) }, 'Back'),
-    !editing && !step.need.length ? h('button', { type: 'button', class: 'quiet', onclick: () => goStep(last ? 'plan' : n + 1) }, 'Skip for now') : null));
+    !editing && !step.need.length ? h('button', { type: 'button', class: 'quiet', onclick: () => goStep(last ? 'ideas' : n + 1) }, 'Skip for now') : null));
   return box;
 }
-function assetSheet(w) {
-  const a = w.asset ? assetById(w.asset.id) : null;
-  const card = h('div', { class: 'col' });
-  if (a) {
-    card.appendChild(h('div', { class: 'block soft' },
-      h('p', { class: 'label', text: 'You lead with' }),
-      h('h2', { text: a.name }), h('p', { text: a.deliverable }),
-      w.asset.why ? h('p', { text: w.asset.why }) : null,
-      w.asset.lookFor?.length ? h('div', { class: 'col' }, h('b', { text: 'Look for in each prospect' }), h('ul', { class: 'plain' }, w.asset.lookFor.map((t) => h('li', { text: t })))) : null,
-      w.asset.openingAngle ? h('p', {}, h('b', { text: 'How email 1 opens: ' }), w.asset.openingAngle) : null));
-    const ru = assetById(w.asset.runnerUpId);
-    if (ru) card.appendChild(h('p', { class: 'muted', text: 'Runner-up: ' + ru.name + '. ' + str(w.asset.runnerUpWhy) }));
-  }
-  const pick = h('select', { id: 'asset-pick', 'aria-label': 'Choose a value asset yourself', onchange: (e) => {
-    if (!e.target.value) return;
-    saveWs(w, { asset: { id: e.target.value, why: '', lookFor: [], openingAngle: '', sharpen: w.asset?.sharpen || [] } }); render();
-  } }, h('option', { value: '', text: a ? 'Choose a different one' : 'Or choose one yourself' }), ASSETS.map((x) => h('option', { value: x.id, text: x.name + ' (' + x.fits + ')' })));
-  card.appendChild(h('div', { class: 'row' },
-    h('button', { type: 'button', class: a ? '' : 'primary', onclick: recommendAsset }, a ? 'Recommend again from my answers' : 'Recommend my value asset'), pick));
-  return card;
-}
-const SHORT = { sells: 'Your offer', ideal: 'Your ideal client', notFit: "Who you don't want", notice: 'What you notice first', giveaway: 'What you give away' };
 const stepOf = (k) => STEPS.findIndex((s) => s.keys.includes(k));
-function sharpenList(w) {
-  const items = (w.asset?.sharpen || []).filter((x) => FIELD[x.field]);
-  if (!items.length) return null;
-  return h('div', { class: 'col' },
-    h('h3', { text: items.length === 1 ? 'One answer worth sharpening' : 'Two answers worth sharpening' }),
-    items.map((x) => h('div', { class: 'nudge row', style: 'justify-content:space-between' },
-      h('span', {}, h('b', { text: SHORT[x.field] + ': ' }), x.question),
-      h('button', { type: 'button', onclick: () => goStep(stepOf(x.field), { returnTo: state.setup.step === null ? 'summary' : 'plan' }) }, 'Edit answer'))));
-}
-function viewSetupPlan(w) {
-  if (!w.asset && state.autoRec !== w.id) { state.autoRec = w.id; setTimeout(recommendAsset, 0); }
-  const finish = () => {
-    saveWs(w, { intake: { ...w.intake, _done: true } });
-    state.setup = { ...state.setup, step: null };
-    state.addMode = 'find';
-    go('prospects');
-  };
-  return h('div', { class: 'sheet wizard' },
-    h('p', { class: 'hand', text: "That's the hard part done." }),
-    h('h1', { class: 'wiz', text: 'Your plan' }),
-    h('p', { text: "Here's the one useful thing you'll make for every prospect. Each email opens with a finding from it." }),
-    w.asset ? null : h('p', { class: 'muted', text: 'Choosing the best fit from your answers...' }),
-    assetSheet(w),
-    sharpenList(w),
-    h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'primary', disabled: !w.asset, onclick: finish }, 'Find my first prospects'),
-      h('button', { type: 'button', onclick: () => goStep(STEPS.length - 1) }, 'Back')));
-}
 function viewSetupSummary(w) {
   const i = w.intake, guided = w.mode === 'guided';
   const out = h('div', { class: 'stack' });
-  out.appendChild(pageHead('Setup', 'Your answers drive every finding, email and weekly suggestion. Change anything, any time.',
-    h('button', { type: 'button', onclick: () => goStep(0, { returnTo: null, nudged: {} }) }, 'Walk through setup again')));
+  out.appendChild(pageHead('Setup', 'What we know about you, and what you lead with. Everything we write comes from here.'));
   out.appendChild(modeSwitch(w));
 
   const rows = h('div', { class: 'answers' });
   const line = (label, value, onEdit) => rows.appendChild(h('div', { class: 'answer' },
     h('div', { class: 'col', style: 'gap:2px' }, h('b', { text: label }), value ? h('span', { text: value }) : h('span', { class: 'muted', text: 'Not answered yet' })),
     h('button', { type: 'button', class: 'small', onclick: onEdit, 'aria-label': 'Edit ' + label }, 'Edit')));
-  line('Website', str(i.website), () => goStep('start', { returnTo: 'summary' }));
   FIELDS.forEach((f) => line(f.label, f.k === 'voice' && str(i.voice).trim() ? 'Added (' + str(i.voice).trim().split(/\s+/).length + ' words)' : str(i[f.k]).trim(),
     () => goStep(stepOf(f.k), { returnTo: 'summary' })));
-  out.appendChild(h('div', { class: 'sheet' }, h('h2', { text: 'Your answers' }), rows));
-
-  out.appendChild(h('div', { class: 'sheet' }, h('h2', { text: 'Your value asset' }),
-    h('p', { class: 'muted', text: 'The one useful thing you make for each prospect before you ask for anything.' }),
-    assetSheet(w), sharpenList(w),
-    w.asset ? h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => go('prospects') }, 'Go to prospects')) : null));
+  const a = assetOf(w);
+  out.appendChild(h('div', { class: 'sheet' }, h('div', { class: 'row between' }, h('h2', { text: 'Your idea' }),
+    h('button', { type: 'button', class: 'small', onclick: () => goStep('ideas', { returnTo: null }) }, a ? (playsOf(w).length ? 'See other ideas' : 'Get custom ideas') : 'Choose an idea')),
+    a ? h('div', { class: 'col', style: 'gap:10px' }, h('h3', { style: 'font-size:17px', text: a.name }), h('p', { text: a.deliverable }),
+      a.why ? h('p', { class: 'muted', text: a.why }) : null,
+      a.lookFor?.length ? h('details', {}, h('summary', { text: 'What we look for in each prospect' }), h('ul', { class: 'plain' }, a.lookFor.map((t) => h('li', { text: t })))) : null)
+      : h('p', { class: 'muted', text: 'You have not picked what to lead with yet. Every message is built around it.' })));
+  out.appendChild(h('div', { class: 'sheet' }, h('div', { class: 'row between' }, h('h2', { text: 'Your company' }),
+    h('div', { class: 'row', style: 'gap:8px' }, w.brief ? h('button', { type: 'button', class: 'small', onclick: () => goStep('brief', { returnTo: null }) }, 'Edit all at once') : null,
+      h('button', { type: 'button', class: 'small', onclick: () => goStep('start', { returnTo: null }) }, w.brief ? 'Research again' : 'Research my website'))),
+    w.brief?.summary ? h('p', { text: w.brief.summary }) : null,
+    i.focus ? h('p', { class: 'muted' }, 'Going after ', h('b', { text: i.focus }), '.') : null, rows));
 
   if (guided) {
     const cl = w.checklist || {};
@@ -1020,6 +1162,30 @@ function viewSetupSummary(w) {
 const chip = (status) => h('span', { class: 'chip s-' + str(status).replace(/\s+/g, ''), text: status });
 const addedThisWeek = () => { const cut = Date.now() - 7 * 864e5; return state.prospects.filter((p) => inPipeline(p) && Date.parse(p.created_at) >= cut).length; };
 const suggestedThisWeek = () => { const cut = Date.now() - 7 * 864e5; return state.prospects.filter((p) => p.source === 'suggested' && Date.parse(p.created_at) >= cut).length; };
+// ---------- the outreach sequence ----------
+const TOUCH = {
+  email: { icon: 'mail', names: ['First email', 'Follow-up email', 'Closing email'] },
+  linkedin_note: { icon: 'linkedin', names: ['LinkedIn connection note'] },
+  linkedin_dm: { icon: 'linkedin', names: ['LinkedIn message', 'Second LinkedIn message'] },
+  call: { icon: 'phone', names: ['Call opener'] },
+};
+// Every touch in order. Prospects drafted before sequences existed have three emails.
+const sequenceOf = (p) => (p.sequence?.length ? p.sequence : (p.emails || []).map((e, n) => ({ channel: 'email', day: [0, 3, 10][n] ?? 10, subject: e.subject, body: e.body })));
+const touchName = (seq, n) => { const t = TOUCH[seq[n].channel] || TOUCH.email; const nth = seq.slice(0, n).filter((x) => x.channel === seq[n].channel).length; return t.names[nth] || t.names[t.names.length - 1]; };
+// Dates count from the first touch that was really sent.
+function dueDate(seq, n) {
+  const first = seq.filter((t) => t.sentAt).sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt))[0];
+  return first ? new Date(Date.parse(first.sentAt) + (seq[n].day - first.day) * 864e5) : null;
+}
+const FINISHED = ['Replied', 'Call booked', 'Not a fit'];
+function nextTouch(p) {
+  const seq = sequenceOf(p); if (!seq.length || FINISHED.includes(p.status)) return null;
+  const n = seq.findIndex((t) => !t.sentAt), due = n >= 0 ? dueDate(seq, n) : null;
+  if (!due) return null;
+  const end = new Date(); end.setHours(23, 59, 59, 999);
+  return { n, due, now: due <= end, name: touchName(seq, n) };
+}
+const dueNow = (p) => !!nextTouch(p)?.now;
 const inPipeline = (p) => p.status !== 'Suggested' && !(p.source === 'suggested' && p.status === 'Not a fit' && !p.finding);
 const gmailLink = (to, subject, body) => 'https://mail.google.com/mail/?view=cm&fs=1' +
   (isEmail(to) ? '&to=' + encodeURIComponent(str(to).trim()) : '') + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
@@ -1048,13 +1214,14 @@ const CSV_COLUMNS = {
   name: ['contact', 'contact name', 'name', 'full name', 'person'],
   email: ['email', 'email address', 'e-mail', 'work email', 'contact email', 'business email'],
   role: ['title', 'job title', 'role', 'position', 'job role'],
+  linkedin: ['linkedin', 'linkedin url', 'linkedin profile', 'person linkedin url', 'contact linkedin', 'linkedin profile url'],
 };
 function csvProspects(text) {
   const rows = parseCsv(text.replace(/^\ufeff/, ''));
   if (rows.length < 2) return { error: 'That file needs a header row and at least one prospect.' };
   const head = rows[0].map((x) => x.toLowerCase().replace(/[_]+/g, ' ').trim());
   const col = (k) => head.findIndex((x) => CSV_COLUMNS[k].includes(x));
-  const at = { company: col('company'), url: col('url'), first: col('first'), name: col('name'), email: col('email'), role: col('role') };
+  const at = { company: col('company'), url: col('url'), first: col('first'), name: col('name'), email: col('email'), role: col('role'), linkedin: col('linkedin') };
   if (at.company < 0 && at.url < 0) return { error: 'We could not find a Company or Website column. Name one of your columns "Company" or "Website".' };
   const have = new Set(state.prospects.map((p) => domainOf(p.url)).filter(Boolean));
   const seen = new Set(), out = []; let dupes = 0;
@@ -1068,7 +1235,7 @@ function csvProspects(text) {
     seen.add(key);
     const email = isEmail(get('email')) ? get('email') : '';
     out.push({ company: company.slice(0, 200), url: d ? (/^https?:\/\//i.test(url) ? url : 'https://' + url).slice(0, 500) : '',
-      contact: (get('first') || get('name').split(/\s+/)[0] || '').slice(0, 200), email: email.slice(0, 320), role: get('role').slice(0, 200) });
+      contact: (get('first') || get('name').split(/\s+/)[0] || '').slice(0, 200), email: email.slice(0, 320), role: get('role').slice(0, 200), linkedin: profileUrl(get('linkedin')) });
   }
   return { rows: out.slice(0, 300), dupes, cut: Math.max(0, out.length - 300) };
 }
@@ -1083,50 +1250,51 @@ async function importRows(w, rows) {
     }
     state.prospects = [...added.reverse(), ...state.prospects];
     state.csv = null;
-    setNotice('Imported ' + added.length + ' prospects. Open one and press "Find the gap and draft emails" to start.', 'success');
+    setNotice('Imported ' + added.length + ' prospects. Open one and press "Write their outreach" to start.', 'success');
   } catch (e) { saveFailed(e); } finally { busy(false); render(); }
 }
 
 // ---------- prospects tab ----------
-const FILTERS = [['all', 'All'], ['New', 'To draft'], ['Drafted', 'Drafted'], ['Approved', 'Approved'], ['Sent', 'Sent'], ['Replied', 'Replied'], ['Call booked', 'Calls booked'], ['Not a fit', 'Not a fit']];
+const FILTERS = [['all', 'All'], ['due', 'Due today'], ['New', 'To write'], ['Drafted', 'Ready to send'], ['Approved', 'Approved'], ['Sent', 'Sent'], ['Replied', 'Replied'], ['Call booked', 'Calls booked'], ['Not a fit', 'Not a fit']];
 const fmtDate = (d) => { try { return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return ''; } };
 function openAdd(mode) { state.sheet = 'add'; state.addMode = mode || 'one'; state.csv = null; state.focusDrawer = true; render(); }
-function openProspect(id) { state.open = id; state.confirm = null; state.emailTab = 0; state.focusDrawer = true; render(); }
+function openProspect(id) { state.toasts = []; state.open = id; state.confirm = null; state.touch = null; state.picks = null; state.focusDrawer = true; render(); }
 
 function viewProspects(w) {
-  const a = assetById(w.asset?.id), out = h('div', { class: 'stack' });
+  const a = assetOf(w), out = h('div', { class: 'stack' });
   const hasIdeal = str(w.intake?.ideal).trim().length >= 15;
   const used = suggestedThisWeek(), left = Math.max(0, SUGGEST_WEEKLY - used);
   const list = state.prospects.filter(inPipeline);
   const sug = state.prospects.filter((p) => p.status === 'Suggested').sort((x, y) => (y.fit_score ?? 0) - (x.fit_score ?? 0));
   const findBtn = h('button', { type: 'button', class: 'primary', disabled: !hasIdeal || !left, onclick: findBestFits,
-    title: !hasIdeal ? 'Describe your ideal client in Setup first' : !left ? "You've used this week's " + SUGGEST_WEEKLY : null }, used ? 'Find more best fits' : 'Find my best fits');
+    title: !hasIdeal ? 'Describe your ideal client in Setup first' : !left ? "You've used this week's " + SUGGEST_WEEKLY : null }, used ? 'Find more prospects' : 'Find my prospects');
   out.appendChild(pageHead('Prospects',
-    a ? h('p', {}, 'Leading with ', h('b', { text: a.name }), '. ' + addedThisWeek() + ' added this week, aim for ' + WEEK_TARGET + '.') : 'Finish setup first, so the findings fit what you sell.',
+    a ? h('p', {}, 'Leading with ', h('b', { text: a.name }), '. ' + addedThisWeek() + ' added this week, aim for ' + WEEK_TARGET + '.') : 'Finish setup first, so the outreach fits what you sell.',
     h('button', { type: 'button', onclick: () => openAdd('one') }, icon('plus'), 'Add prospects'), findBtn));
-  if (!a) out.appendChild(h('div', { class: 'nudge row between' }, h('span', { text: 'Your value asset is not chosen yet. The finding in each email comes from it.' }),
+  if (!a) out.appendChild(h('div', { class: 'nudge row between' }, h('span', { text: 'You have not picked what to lead with yet. Every message is built around it.' }),
     h('button', { type: 'button', class: 'small', onclick: () => { state.setup = null; go('setup'); } }, 'Go to Setup')));
 
+  if (state.people === false && state.profile?.is_admin) out.appendChild(h('p', { class: 'nudge' }, h('b', { text: 'Only you can see this: ' }), 'people search is off, so we find companies but not names or emails. Add MOLTSETS_API_KEY to your Supabase secrets to turn it on.'));
   if (sug.length) out.appendChild(reviewPanel(sug, used));
-  else if (used) out.appendChild(h('p', { class: 'faint', text: used + ' of ' + SUGGEST_WEEKLY + ' best fits used this week.' + (left ? '' : " More open up as this week's age out.") }));
+  else if (used) out.appendChild(h('p', { class: 'faint', text: used + ' of ' + SUGGEST_WEEKLY + ' suggestions used this week.' + (left ? '' : " More open up as this week's age out.") }));
 
   if (!list.length && !sug.length) {
     out.appendChild(h('div', { class: 'sheet' }, h('div', { class: 'empty' }, clerk(true),
       h('h2', { text: 'Your pipeline starts here' }),
-      h('p', { class: 'muted', style: 'font-size:15px', text: hasIdeal ? "Let the app find this week's best-fit companies, add one by its website, or bring a list you already have."
+      h('p', { class: 'muted', style: 'font-size:15px', text: hasIdeal ? "Let us find this week's best-fit prospects, add one by their website, or bring a list you already have."
         : 'Add a prospect by its website or import a list. Finish your ideal client in Setup and the app can find best fits for you too.' }),
       h('div', { class: 'row', style: 'justify-content:center' },
-        hasIdeal ? h('button', { type: 'button', class: 'primary', disabled: !left, onclick: findBestFits }, 'Find my best fits') : null,
+        hasIdeal ? h('button', { type: 'button', class: 'primary', disabled: !left, onclick: findBestFits }, 'Find my prospects') : null,
         h('button', { type: 'button', onclick: () => openAdd('one') }, 'Add one'),
         h('button', { type: 'button', onclick: () => openAdd('csv') }, icon('upload'), 'Import a list')))));
     return out;
   }
   if (!list.length) return out;
 
-  const counts = Object.fromEntries(FILTERS.map(([k]) => [k, k === 'all' ? list.length : list.filter((p) => p.status === k).length]));
+  const counts = Object.fromEntries(FILTERS.map(([k]) => [k, k === 'all' ? list.length : list.filter((p) => (k === 'due' ? dueNow(p) : p.status === k)).length]));
   if (state.filter !== 'all' && !counts[state.filter]) state.filter = 'all';
   const q = state.q.trim().toLowerCase();
-  const shown = list.filter((p) => (state.filter === 'all' || p.status === state.filter) &&
+  const shown = list.filter((p) => (state.filter === 'all' || (state.filter === 'due' ? dueNow(p) : p.status === state.filter)) &&
     (!q || [p.company, p.contact, p.email, p.url].some((x) => str(x).toLowerCase().includes(q))));
   const search = h('input', { type: 'search', id: 'p-search', placeholder: 'Search prospects', value: state.q, 'aria-label': 'Search prospects' });
   search.addEventListener('input', () => {
@@ -1144,38 +1312,48 @@ function viewProspects(w) {
   return out;
 }
 function prospectRow(p) {
+  const next = nextTouch(p);
   return h('button', { type: 'button', class: 'prow phead', 'aria-current': String(state.open === p.id), onclick: () => openProspect(p.id) },
     h('span', { class: 'pname', text: p.company }),
     h('span', { class: 'psub', text: [[p.contact, p.role].filter(Boolean).join(', '), domainOf(p.url)].filter(Boolean).join('  |  ') || 'No contact yet' }),
+    next ? h('span', { class: 'pdue' }, h('span', { class: 'due' + (next.now ? ' now' : ''), text: next.name + (next.now ? ' due' : ' ' + fmtDate(next.due)) })) : null,
     h('span', { class: 'pmeta' }, p.fit_score != null ? h('span', { class: 'score', title: 'Fit with your ideal client', text: 'Fit ' + p.fit_score }) : null, chip(p.status)),
     h('span', { class: 'pdate', text: fmtDate(p.created_at) }));
 }
+const outLink = (href, label, ic) => h('a', { href, target: '_blank', rel: 'noopener noreferrer', class: 'out' }, ic ? icon(ic) : null, label);
+const gradeText = (p) => (p.email_grade ? 'Work email checked' + (p.person?.emailChecked ? ' ' + new Date(p.person.emailChecked + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '') + ', grade ' + p.email_grade : '');
 function reviewPanel(sug, used) {
-  const panel = h('section', { class: 'review', 'aria-label': 'Best fits to review' },
+  const people = sug.some((p) => p.contact);
+  const panel = h('section', { class: 'review', 'aria-label': 'New prospects to review' },
     h('div', { class: 'row between' },
       h('div', { class: 'col', style: 'gap:2px' },
-        h('h2', {}, sug.length + ' best ' + (sug.length === 1 ? 'fit' : 'fits') + ' waiting for you'),
-        h('p', { class: 'muted', text: 'Add the ones you like. ' + used + ' of ' + SUGGEST_WEEKLY + ' used this week.' })),
-      sug.length > 1 ? h('button', { type: 'button', class: 'small', onclick: async () => { for (const p of sug) await saveProspect(p, { status: 'New' }); setNotice('Added ' + sug.length + ' prospects.', 'success'); render(); } }, 'Add all ' + sug.length) : null));
-  sug.forEach((p) => panel.appendChild(h('div', { class: 'suggestion' },
-    h('div', { class: 'row between', style: 'align-items:flex-start;flex-wrap:nowrap' },
-      h('div', { class: 'col', style: 'gap:1px;min-width:0' }, h('span', { class: 'pname', text: p.company }),
-        h('span', { class: 'muted', text: domainOf(p.url) }),
-        p.contact ? h('span', { class: 'muted', text: [p.contact, p.role].filter(Boolean).join(', ') }) : null),
-      p.fit_score != null ? h('span', { class: 'score', title: 'How closely they match your ideal client', text: 'Fit ' + p.fit_score }) : null),
-    p.fit_reason ? h('p', { style: 'font-size:15px', text: p.fit_reason }) : null,
-    h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'primary small', onclick: async () => { await saveProspect(p, { status: 'New' }); openProspect(p.id); } }, 'Add to my prospects'),
-      h('button', { type: 'button', class: 'quiet small', onclick: async () => { await saveProspect(p, { status: 'Not a fit' }); render(); } }, 'Not a fit'),
-      h('span', { style: 'flex:1' }),
-      /^https:\/\//.test(str(p.url)) ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', class: 'faint', text: 'Their site' }) : null,
-      /^https:\/\//.test(str(p.source_url)) ? h('a', { href: p.source_url, target: '_blank', rel: 'noopener noreferrer', class: 'faint', text: 'Where we found them' }) : null))));
+        h('h2', {}, sug.length + (people ? (sug.length === 1 ? ' person' : ' people') : (sug.length === 1 ? ' company' : ' companies')) + ' worth a look'),
+        h('p', { class: 'muted', text: 'Best fit first. ' + used + ' of ' + SUGGEST_WEEKLY + ' used this week.' })),
+      sug.length > 1 ? h('button', { type: 'button', class: 'small', onclick: async () => { for (const p of sug) await saveProspect(p, { status: 'New' }); setNotice('Saved ' + sug.length + ' prospects.', 'success'); render(); } }, 'Save all ' + sug.length) : null));
+  sug.forEach((p) => {
+    const name = p.person?.name && p.contact ? p.contact + ' ' + p.person.name.trim().split(/\s+/).slice(1).map((x) => (x === x.toUpperCase() ? x[0] + x.slice(1).toLowerCase() : x)).join(' ') : p.contact;
+    panel.appendChild(h('div', { class: 'suggestion' },
+      h('div', { class: 'row between', style: 'align-items:flex-start;flex-wrap:nowrap' },
+        h('div', { class: 'col', style: 'gap:1px;min-width:0' }, h('span', { class: 'pname', text: name || p.company }),
+          h('span', { class: 'muted', text: name ? [p.role, p.company].filter(Boolean).join(' at ') : domainOf(p.url) })),
+        p.fit_score != null ? h('span', { class: 'score', title: 'How closely they match your ideal client', text: 'Fit ' + p.fit_score }) : null),
+      p.fit_reason ? h('p', { style: 'font-size:15px', text: p.fit_reason }) : null,
+      h('div', { class: 'row links' },
+        p.email ? h('span', { class: 'have' }, icon('check'), 'Work email') : null,
+        profileUrl(p.linkedin) ? outLink(profileUrl(p.linkedin), 'LinkedIn', 'linkedin') : null,
+        /^https?:\/\//.test(str(p.url)) ? outLink(p.url, domainOf(p.url), 'external') : null,
+        /^https:\/\//.test(str(p.source_url)) ? outLink(p.source_url, 'Where we found them') : null),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'primary small', onclick: async () => { await saveProspect(p, { status: 'New' }); openProspect(p.id); await researchProspect(p); } }, 'Write their outreach'),
+        h('button', { type: 'button', class: 'small', onclick: async () => { await saveProspect(p, { status: 'New' }); render(); } }, 'Save for later'),
+        h('button', { type: 'button', class: 'quiet small', onclick: async () => { await saveProspect(p, { status: 'Not a fit' }); render(); } }, 'Not a fit'))));
+  });
   return panel;
 }
 
 // ---------- add prospects dialog ----------
 function addDialog(w) {
-  const a = assetById(w.asset?.id);
+  const a = assetOf(w);
   const mode = state.addMode === 'csv' ? 'csv' : 'one';
   const body = h('div', { class: 'dialog-body' },
     h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Ways to add prospects', style: 'align-self:flex-start' },
@@ -1188,7 +1366,7 @@ function addDialog(w) {
     body);
 }
 function addOneForm(w, a, box) {
-  const d = { url: '', company: '', contact: '', email: '', role: '', material: '' };
+  const d = { url: '', company: '', contact: '', email: '', role: '', linkedin: '', material: '' };
   const mk = (k, type, ph, area) => {
     const el = area ? h('textarea', { id: 'np-' + k, class: 'big', placeholder: ph }) : h('input', { type, id: 'np-' + k, placeholder: ph, autocomplete: 'off' });
     el.addEventListener('input', () => { d[k] = el.value; });
@@ -1198,11 +1376,12 @@ function addOneForm(w, a, box) {
     const dom = domainOf(d.url);
     if (!dom && !d.company.trim()) { $('np-url').focus(); setNotice('Add their website, or at least a company name.', 'error'); return; }
     if (d.email.trim() && !isEmail(d.email)) { $('np-email').focus(); setNotice('That email address does not look right.', 'error'); return; }
+    if (d.linkedin.trim() && !profileUrl(d.linkedin)) { $('np-linkedin').focus(); setNotice('That LinkedIn link does not look right. It should be linkedin.com/in/ and their name.', 'error'); return; }
     const dup = dom && state.prospects.find((p) => domainOf(p.url) === dom);
-    if (dup) { state.sheet = null; setNotice(dup.company + ' is already in your list, so we opened it.', 'info'); openProspect(dup.id); return; }
+    if (dup) { state.sheet = null; openProspect(dup.id); setNotice(dup.company + ' is already in your list, so we opened it.', 'info'); return; }
     busy(true, 'Saving...');
     const { data, error } = await sb.from('prospects').insert({
-      workspace_id: w.id, company: (d.company.trim() || dom).slice(0, 200), contact: d.contact.trim(), role: d.role.trim(), email: d.email.trim(),
+      workspace_id: w.id, company: (d.company.trim() || dom).slice(0, 200), contact: d.contact.trim(), role: d.role.trim(), email: d.email.trim(), linkedin: profileUrl(d.linkedin),
       url: dom ? (/^https?:\/\//i.test(d.url.trim()) ? d.url.trim() : 'https://' + d.url.trim()).slice(0, 500) : '', material: d.material.slice(0, 20000), source: 'manual',
     }).select().single();
     busy(false);
@@ -1211,22 +1390,23 @@ function addOneForm(w, a, box) {
     openProspect(data.id);
     if (draft) await researchProspect(data);
   };
-  box.appendChild(h('p', { class: 'muted', text: "Paste their website. The app reads it, finds the gap and drafts three emails. You don't need to copy anything from their site." }));
+  box.appendChild(h('p', { class: 'muted', text: "Their website is enough. We read it, find something useful to show them, and write the whole sequence." }));
   box.appendChild(h('div', { class: 'grid2' },
     field('np-url', 'Their website', mk('url', 'url', 'theircompany.com')),
     field('np-company', 'Company (optional)', mk('company', 'text', 'We take it from their site')),
     field('np-contact', 'Contact first name', mk('contact', 'text', 'Who the email goes to')),
     field('np-email', 'Contact email', mk('email', 'email', 'name@theircompany.com')),
-    field('np-role', 'Role (optional)', mk('role', 'text', 'Owner, head of marketing...'))));
+    field('np-role', 'Role (optional)', mk('role', 'text', 'Owner, head of marketing...')),
+    field('np-linkedin', 'Their LinkedIn (optional)', mk('linkedin', 'url', 'linkedin.com/in/...'))));
   box.appendChild(h('details', {}, h('summary', { text: 'Paste their material instead' }),
     h('p', { class: 'muted', text: (a || ASSETS[0]).paste + ' Use this when their site blocks readers or you have better material.' }),
     mk('material', '', 'Paste it here', true)));
   box.appendChild(h('div', { class: 'row' },
-    h('button', { type: 'button', class: 'primary', onclick: () => save(true) }, 'Save and draft emails'),
+    h('button', { type: 'button', class: 'primary', onclick: () => save(true) }, 'Save and write outreach'),
     h('button', { type: 'button', onclick: () => save(false) }, 'Just save')));
 }
 function importForm(w, box) {
-  box.appendChild(h('p', { class: 'muted', text: 'Upload a CSV from your CRM or a list you already have. We look for these columns: Company, Website, First name, Email and Title. Up to 300 at a time, and we skip any you already have.' }));
+  box.appendChild(h('p', { class: 'muted', text: 'Upload a CSV from your CRM or a list you already have. We look for these columns: Company, Website, First name, Email, Title and LinkedIn. Up to 300 at a time, and we skip any you already have.' }));
   const input = h('input', { type: 'file', id: 'csv-file', accept: '.csv,text/csv,text/plain' });
   input.addEventListener('change', async () => {
     const file = input.files?.[0]; if (!file) return;
@@ -1242,7 +1422,7 @@ function importForm(w, box) {
     box.appendChild(h('div', { class: 'block soft' },
       h('p', {}, h('b', { text: c.rows.length + ' new prospects' }), ' in ' + c.name + '. ' + withSite + ' have a website and ' + withEmail + ' have an email.' +
         (c.dupes ? ' Skipping ' + c.dupes + ' you already have or that repeat.' : '') + (c.cut ? ' Only the first 300 will be imported.' : '')),
-      withSite < c.rows.length ? h('p', { class: 'muted', text: 'Prospects without a website need material pasted in before the app can draft emails for them.' }) : null,
+      withSite < c.rows.length ? h('p', { class: 'muted', text: 'Prospects without a website need material pasted in before we can write to them.' }) : null,
       c.rows.length ? h('div', { class: 'tablebox', style: 'background:var(--sheet);border-radius:var(--r-sm)' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Company', 'Website', 'Contact', 'Email'].map((t) => h('th', { text: t })))),
         h('tbody', {}, c.rows.slice(0, 5).map((r) => h('tr', {}, h('td', { text: r.company }), h('td', { text: domainOf(r.url) }), h('td', { text: r.contact }), h('td', { text: r.email })))))) : null,
@@ -1260,68 +1440,92 @@ function prospectDrawer(p, a) {
   email.addEventListener('change', () => {
     const v = email.value.trim();
     if (v && !isEmail(v)) { setNotice('That email address does not look right.', 'error'); return; }
-    saveProspect(p, { email: v.slice(0, 320) }); render();
+    saveProspect(p, { email: v.slice(0, 320), email_grade: v === p.email ? p.email_grade || '' : '' }); render();
   });
   const role = h('input', { type: 'text', id: 'pr-' + p.id, value: str(p.role), placeholder: 'Owner, head of marketing...' });
   role.addEventListener('change', () => { saveProspect(p, { role: role.value.trim().slice(0, 200) }); });
+  const li = h('input', { type: 'url', id: 'pl-' + p.id, value: str(p.linkedin), placeholder: 'linkedin.com/in/...' });
+  li.addEventListener('change', () => {
+    const v = li.value.trim(), ok = profileUrl(v);
+    if (v && !ok) { setNotice('That LinkedIn link does not look right. It should be linkedin.com/in/ and their name.', 'error'); return; }
+    saveProspect(p, { linkedin: ok }); render();
+  });
   const status = h('select', { id: 'st-' + p.id, 'aria-label': 'Status', onchange: (e) => { saveProspect(p, { status: e.target.value }); render(); } },
     STATUSES.map((s) => h('option', { value: s, selected: s === p.status, text: s })));
-  const dom = domainOf(p.url);
+  const dom = domainOf(p.url), who = p.person || {};
 
   const body = h('div', { class: 'drawer-body' });
-  body.appendChild(h('section', { class: 'drawer-section' }, h('h3', { text: 'Contact' }),
-    h('div', { class: 'grid2' }, field('pc-' + p.id, 'First name', contact), field('pe-' + p.id, 'Email', email)),
-    field('pr-' + p.id, 'Role', role)));
+  const facts = [who.industry, who.size ? who.size + ' people' : '', who.location].filter(Boolean).join(', ');
+  const pick = async (x) => { state.picks = null; await saveProspect(p, { contact: x.contact, role: x.role, email: x.email, email_grade: x.email_grade, linkedin: x.linkedin, person: x.person }); render(); };
+  const picks = state.picks?.id === p.id ? state.picks.rows : null;
+  body.appendChild(h('section', { class: 'drawer-section' },
+    h('div', { class: 'row between' }, h('h3', { text: 'Contact' }),
+      state.people && dom ? h('button', { type: 'button', class: 'small' + (p.contact ? ' quiet' : ''), onclick: () => findPerson(p) }, p.contact ? 'Find someone else' : 'Find the right person') : null),
+    facts ? h('p', { class: 'muted', text: facts }) : null,
+    picks?.length ? h('div', { class: 'picks' }, h('p', { class: 'label', text: 'Who do you want to write to?' }), picks.map((x) => h('button', { type: 'button', onclick: () => pick(x) },
+      h('span', { class: 'col', style: 'gap:0' }, h('b', { text: x.person?.name || x.contact }), h('span', { class: 'muted', text: x.role })), x.email ? h('span', { class: 'have' }, icon('check'), 'Work email') : null))) : null,
+    h('div', { class: 'grid2' }, field('pc-' + p.id, 'First name', contact), field('pr-' + p.id, 'Role', role),
+      field('pe-' + p.id, 'Email', email, gradeText(p)), field('pl-' + p.id, 'LinkedIn', li))));
 
   // The finding
-  const mat = h('textarea', { id: 'mat-' + p.id, class: 'big', value: str(p.material), placeholder: dom ? 'Leave empty and the app reads ' + dom + ' for you.' : 'Paste it here', maxlength: '20000' });
+  const mat = h('textarea', { id: 'mat-' + p.id, class: 'big', value: str(p.material), placeholder: dom ? 'Leave empty and we read ' + dom + ' for you.' : 'Paste it here', maxlength: '20000' });
   mat.addEventListener('input', () => { p.material = mat.value; });
   mat.addEventListener('change', () => saveProspect(p, { material: mat.value }));
-  const finding = h('section', { class: 'drawer-section' }, h('h3', { text: 'The finding' }));
+  const finding = h('section', { class: 'drawer-section' }, h('h3', { text: 'What we found' }));
   if (p.finding) {
     finding.appendChild(h('div', { class: 'block soft' }, h('p', { style: 'font-weight:600', text: p.finding.headline }),
       p.finding.evidence ? h('p', {}, h('span', { class: 'quote', text: p.finding.evidence })) : null,
       p.finding.whyItMatters ? h('p', { class: 'muted', text: p.finding.whyItMatters }) : null,
-      h('p', { class: 'hand', text: 'Check the quote against their live page before you send.' })));
+      p.finding.gift ? h('p', {}, h('b', { text: 'What you made for them: ' }), p.finding.gift) : null,
+      p.finding.signal && /^https?:\/\//.test(str(p.finding.signal.url)) ? h('p', {}, h('b', { text: 'In the news: ' }), p.finding.signal.text + ' ', h('a', { href: p.finding.signal.url, target: '_blank', rel: 'noopener noreferrer', text: domainOf(p.finding.signal.url) })) : null,
+      p.finding.checked === false ? h('p', { class: 'nudge', text: "We couldn't match that quote word for word on their site. Check it before you send anything." })
+        : h('p', { class: 'hand', text: 'Give the quote a quick check on their live page before you send.' })));
   } else if (!p.missing) {
-    finding.appendChild(h('p', { class: 'muted', text: dom ? 'The app reads ' + dom + ', finds the one clear gap, and drafts three emails that lead with it.' : 'Paste their material below, and the app finds the gap and drafts three emails.' }));
+    finding.appendChild(h('p', { class: 'muted', text: dom ? 'We read ' + dom + ', find the one thing worth showing them, and write every message around it.' : 'Paste their material below, and we find something worth showing them and write every message around it.' }));
   }
   if (p.missing) finding.appendChild(h('div', { class: 'nudge' }, h('b', { text: 'More material needed: ' }), p.missing));
-  finding.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: p.finding ? '' : 'primary', onclick: () => researchProspect(p) }, p.finding ? 'Redo the finding and emails' : 'Find the gap and draft emails')));
-  finding.appendChild(h('details', { open: !dom || !!p.missing }, h('summary', { text: str(p.material).trim() ? 'What the finding is based on' : 'Their material' }),
+  finding.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: p.finding ? '' : 'primary', onclick: () => researchProspect(p) }, p.finding ? 'Start over with fresh research' : 'Write their outreach')));
+  finding.appendChild(h('details', { open: !dom || !!p.missing }, h('summary', { text: str(p.material).trim() ? 'What this is based on' : 'Their material' }),
     field('mat-' + p.id, 'Their material', mat, a.paste)));
   body.appendChild(finding);
 
-  // The emails, one at a time
-  if (p.emails?.length) {
-    const labels = [['Email 1', 'day 0'], ['Follow-up', 'day 3'], ['Close the loop', 'day 10']];
-    const n = Math.min(state.emailTab || 0, p.emails.length - 1), e = p.emails[n];
-    const sid = 'es-' + p.id + '-' + n, bid = 'eb-' + p.id + '-' + n;
-    const sI = h('input', { type: 'text', id: sid, value: e.subject }), bI = h('textarea', { id: bid, class: 'big', value: e.body, style: 'min-height:220px' });
-    const persist = () => saveProspect(p, { emails: p.emails.map((x, i) => (i === n ? { subject: sI.value, body: bI.value } : x)) });
-    sI.addEventListener('change', persist); bI.addEventListener('change', persist);
-    const openGmail = () => {
-      window.open(gmailLink(p.email, sI.value, bI.value), '_blank', 'noopener');
-      if (n === 0 && ['New', 'Drafted', 'Approved'].includes(p.status)) setNotice('Opened email 1 in Gmail. Once you send it, set ' + p.company + ' to Sent so the tracker counts it.', 'info');
+  // The outreach: every touch in order, one open at a time
+  const seq = sequenceOf(p);
+  if (seq.length) {
+    const next = seq.findIndex((t) => !t.sentAt), n = state.touch ?? (next < 0 ? -1 : next), base = p.id;
+    const saveSeq = (at, fields) => saveProspect(p, { sequence: seq.map((t, i) => (i === at ? { ...t, ...fields } : t)) });
+    const mark = (at) => {
+      const first = !seq.some((t) => t.sentAt);
+      saveSeq(at, { sentAt: new Date().toISOString() });
+      if (['New', 'Drafted', 'Approved'].includes(p.status)) saveProspect(p, { status: 'Sent' });
+      state.touch = null;
+      const after = nextTouch(p);
+      setNotice(after ? (first ? "You're off. " : 'Nice. ') + after.name + (after.now ? ' is next, whenever you are ready.' : ' is next, on ' + fmtDate(after.due) + '.') : "That's the whole sequence sent.", 'success');
+      render();
     };
-    body.appendChild(h('section', { class: 'drawer-section' }, h('h3', { text: 'Emails' }),
-      h('div', { class: 'email-tabs', role: 'tablist', 'aria-label': 'Emails' }, labels.slice(0, p.emails.length).map(([l, d], i) =>
-        h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === n), onclick: () => { state.emailTab = i; render(); } }, l, h('small', { text: d })))),
-      field(sid, 'Subject', sI), field(bid, 'Body', bI),
-      !isEmail(p.email) ? h('p', { class: 'faint', text: 'Add their email under Contact and Open in Gmail fills in the To line.' }) : null,
-      h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'primary', onclick: openGmail, title: 'Opens a new Gmail message. If you close it without sending, Gmail keeps it as a draft.' }, icon('mail'), 'Open in Gmail'),
-        h('button', { type: 'button', onclick: (ev) => copyText('Subject: ' + sI.value + '\n\n' + bI.value, ev.currentTarget) }, icon('copy'), 'Copy email'))));
+    const listEl = h('ol', { class: 'touches' });
+    seq.forEach((t, i) => {
+      const due = dueDate(seq, i), kind = TOUCH[t.channel] || TOUCH.email, name = touchName(seq, i), open = i === n;
+      const when = t.sentAt ? 'Done ' + fmtDate(t.sentAt) : due ? 'Due ' + fmtDate(due) : 'Day ' + t.day;
+      const li = h('li', { class: (t.sentAt ? 'sent' : '') + (open ? ' open' : '') },
+        h('button', { type: 'button', class: 'touch', 'aria-expanded': String(open), onclick: () => { state.touch = open ? -1 : i; render(); } },
+          h('span', { class: 'tico' }, icon(t.sentAt ? 'check' : kind.icon)), h('span', { class: 'tname', text: name }), h('span', { class: 'twhen', text: when })));
+      if (open) li.appendChild(touchEditor(p, t, i, { base, saveSeq, mark }));
+      listEl.appendChild(li);
+    });
+    body.appendChild(h('section', { class: 'drawer-section' }, h('h3', { text: 'Their outreach' }),
+      h('p', { class: 'muted', text: 'Send each one yourself, then mark it done. If they reply, change the status and the rest stops being due.' }), listEl,
+      h('p', { class: 'faint', text: 'Cold email rules in most places ask for a postal address and a simple way to opt out. Add both to your Gmail signature.' + (p.person ? ' Contact details here are for your own outreach, not for sharing or resale.' : '') })));
 
-    const ab = h('section', { class: 'drawer-section' }, h('h3', { text: 'Full ' + a.name }),
-      h('p', { class: 'muted', text: 'Build this for prospects who reply, or for your top few each week.' }));
+    const ab = h('section', { class: 'drawer-section' }, h('h3', { text: a.name }),
+      h('p', { class: 'muted', text: 'The finished piece you offer them. Make it now, so it is ready when they say yes.' }));
     if (p.asset) {
       ab.appendChild(h('div', { class: 'block' }, h('h2', { text: p.asset.title }), h('p', { text: p.asset.intro }),
         p.asset.sections.map((sec) => h('div', { class: 'col' }, h('b', { text: sec.heading }), h('p', { text: sec.body }))),
         h('p', { text: p.asset.nextStep })));
     }
     ab.appendChild(h('div', { class: 'row' },
-      h('button', { type: 'button', class: p.asset ? '' : 'primary', onclick: () => buildAsset(p) }, p.asset ? 'Rebuild' : 'Build the full asset'),
+      h('button', { type: 'button', class: p.asset ? '' : 'primary', onclick: () => buildAsset(p) }, p.asset ? 'Make it again' : 'Make their one-pager'),
       p.asset ? h('button', { type: 'button', onclick: (ev) => copyText(assetAsText(p), ev.currentTarget) }, icon('copy'), 'Copy text') : null,
       p.asset ? h('button', { type: 'button', onclick: () => downloadAsset(p) }, icon('download'), 'Download one-pager') : null));
     body.appendChild(ab);
@@ -1349,6 +1553,30 @@ function prospectDrawer(p, a) {
     body);
 }
 
+// The open message in the sequence, with the right way to send it.
+function touchEditor(p, t, i, { base, saveSeq, mark }) {
+  const mail = t.channel === 'email', call = t.channel === 'call', note = t.channel === 'linkedin_note';
+  const sid = 'es-' + base + '-' + i, bid = 'eb-' + base + '-' + i;
+  const sI = mail ? h('input', { type: 'text', id: sid, value: t.subject }) : null;
+  const bI = h('textarea', { id: bid, value: t.body, style: 'min-height:' + (mail ? 230 : 120) + 'px' });
+  const left = note ? h('p', { class: 'faint', 'aria-live': 'polite' }) : null;
+  const count = () => { if (left) { const n = [...bI.value].length; left.textContent = n + ' of 200 characters' + (n > 200 ? '. LinkedIn may cut this off on a free account.' : ''); left.classList.toggle('over', n > 200); } };
+  count(); bI.addEventListener('input', count);
+  const persist = () => { if (bI.value !== t.body || (sI && sI.value !== t.subject)) saveSeq(i, { subject: sI ? sI.value : '', body: bI.value }); };
+  bI.addEventListener('change', persist); sI?.addEventListener('change', persist);
+  const link = profileUrl(p.linkedin);
+  const find = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent([p.person?.name || p.contact, p.company].filter(Boolean).join(' '));
+  return h('div', { class: 'tbody' },
+    mail ? field(sid, 'Subject', sI) : null, field(bid, mail ? 'Body' : call ? 'What to say' : 'Message', bI), left,
+    mail && !isEmail(p.email) ? h('p', { class: 'faint', text: 'Add their email under Contact and Gmail fills in the To line.' }) : null,
+    h('div', { class: 'row' },
+      mail ? h('button', { type: 'button', class: 'primary', title: 'Opens a new Gmail message. If you close it without sending, Gmail keeps it as a draft.', onclick: () => window.open(gmailLink(p.email, sI.value, bI.value), '_blank', 'noopener') }, icon('mail'), 'Open in Gmail') : null,
+      !mail && !call ? h('button', { type: 'button', class: 'primary', onclick: (ev) => { copyText(bI.value, ev.currentTarget); window.open(link || find, '_blank', 'noopener'); } }, icon('linkedin'), link ? 'Copy and open their LinkedIn' : 'Copy and find them on LinkedIn') : null,
+      mail || call ? h('button', { type: 'button', onclick: (ev) => copyText(mail ? 'Subject: ' + sI.value + '\n\n' + bI.value : bI.value, ev.currentTarget) }, icon('copy'), 'Copy') : null,
+      t.sentAt ? h('button', { type: 'button', class: 'quiet', onclick: () => { saveSeq(i, { sentAt: null }); render(); } }, 'Undo done')
+        : h('button', { type: 'button', onclick: () => mark(i) }, icon('check'), call ? 'Mark as called' : 'Mark as sent')));
+}
+
 // ---------- tracker ----------
 function viewTracker() {
   const ps = state.prospects.filter(inPipeline), count = (list) => ps.filter((p) => list.includes(p.status)).length;
@@ -1356,7 +1584,7 @@ function viewTracker() {
   const sent = count(['Sent', 'Replied', 'Call booked']), replies = count(['Replied', 'Call booked']), calls = count(['Call booked']);
   const tile = (n, label) => h('div', { class: 'tile' }, h('b', { text: String(n) }), h('span', { text: label }));
   const out = h('div', { class: 'stack' },
-    pageHead('Tracker', sent ? replies + ' of ' + sent + ' sent prospects have replied (' + Math.round(replies / sent * 100) + '%).' : 'Mark a prospect as Sent after you send email 1, and the numbers start here.'),
+    pageHead('Tracker', sent ? replies + ' of ' + sent + ' sent prospects have replied (' + Math.round(replies / sent * 100) + '%).' : 'Mark a message as sent on a prospect, and the numbers start here.'),
     h('div', { class: 'tiles' }, tile(ps.length, 'Prospects'), tile(sent, 'Sent'), tile(replies, 'Replied'), tile(calls, 'Calls booked')));
   if (!ps.length) {
     out.appendChild(h('div', { class: 'sheet' }, h('div', { class: 'empty' }, clerk(true), h('h2', { text: 'Nothing to track yet' }),

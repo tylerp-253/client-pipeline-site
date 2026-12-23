@@ -23,7 +23,7 @@ The free plan pauses projects after a stretch with no activity, so move to a pai
 ## 2. Create the database (row-level security included)
 
 1. Open **SQL Editor > New query**.
-2. Paste the whole of `supabase/migrations/20261124000000_init.sql` from this repository and click **Run**. It should finish with "Success. No rows returned".
+2. Run each file in `supabase/migrations/` from this repository, oldest first: paste the whole file and click **Run**. Each one should finish with "Success. No rows returned".
 3. Check row-level security is on: open **Table Editor**. `profiles`, `workspaces`, `prospects` and `ai_usage` should each show RLS as enabled. **Advisors > Security Advisor** should show no "RLS disabled" warnings for these tables.
 
 What RLS does here: each person can only read and change their own workspaces and prospects; people can read their own profile but can't change their approval or plan; only admins can see everyone's profile, and only through the `admin_set_access` function; the AI usage counter is server-only.
@@ -111,6 +111,7 @@ In Supabase, **Edge Functions > Secrets**, add:
 | Name | Value |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | your Claude API key |
+| `MOLTSETS_API_KEY` | optional, from app.moltsets.com > **API keys**. Turns on people search: names, titles, LinkedIn and checked work emails. Without it, the weekly search finds companies from the web |
 | `STRIPE_SECRET_KEY` | `sk_test_...` |
 | `STRIPE_PRICE_APP` | the $300 price ID |
 | `STRIPE_PRICE_COACHING` | the $1,500 price ID |
@@ -159,7 +160,7 @@ Edit `app/config.js` and fill in the Project URL and publishable key from step 1
 2. In your own window, open **Admin** and approve them. The app should say it emailed them, and the second address should get "You're approved for Client Pipeline". Replies to it come to me@tylerpigott.com.
 3. In the private window, click **Check again**, choose **App + coaching**, and pay with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC.
 4. You come back to **Billing**, and within a few seconds it shows the plan. If it doesn't, check **Developers > Webhooks** in Stripe for a failed delivery, and **Edge Functions > stripe-webhook > Logs** in Supabase.
-5. Try **Try it with example data**, **Recommend my value asset**, then on the example prospect **Find the gap and draft emails** and **Build the full asset**.
+5. In **Setup**, enter a website and press **Research my company**. Check what it learned, pick an idea, and press **Find my first prospects**. On one of them press **Write their outreach**, then **Make their one-pager**.
 6. In **Billing**, open **Manage billing** and cancel. The app should lock again and show the plans.
 
 ## 11. Going live
