@@ -592,7 +592,7 @@ function viewError() {
 function signInPitch() {
   return h('div', { class: 'auth-pitch' },
     h('h2', { text: 'Outreach that opens with something useful.' }),
-    h('p', { text: "For each prospect, the app finds the one clear gap on their site and drafts three short emails that lead with it. You review, you send, you book the call." }),
+    h('p', { text: "The app learns your agency, comes up with something your customers would actually want, and writes custom outreach to each person. You review, you send, you book the call." }),
     h('div', { class: 'pitch-card', 'aria-hidden': 'true' },
       h('p', { class: 'who', text: 'Example prospect file' }),
       h('div', { class: 'lines' }, h('div', { class: 'ln' }), h('div', { class: 'ln' })),
