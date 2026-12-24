@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Client Pipeline: build a client pipeline that doesn't wait on referrals</title>
-<meta name="description" content="For marketing agencies. Paste in a prospect's homepage, ads, or welcome email. Get one specific finding, quoted in their own words, and three emails in your voice that lead with it.">
+<meta name="description" content="For marketing agencies. Enter your website. Client Pipeline learns what you do, comes up with something your customers would want, finds the right people, and writes each one their own outreach.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..800&family=Kalam&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -174,6 +174,14 @@ h3{font-size:21px;font-weight:700;line-height:1.2}
 .pasted{background:var(--field);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;font-size:15px;line-height:1.5}
 .pasted .flabel{display:block;margin-bottom:4px}
 .pasted p+p{margin-top:6px}
+.pasted .have{font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;color:var(--green)}
+.pasted.offer{margin-top:16px}
+.onepager{margin-top:14px;max-width:320px;background:var(--sheet);border:1px solid var(--rule);border-radius:2px;box-shadow:var(--shadow-paper);padding:14px 16px 16px}
+.onepager .op-t{font-family:var(--display);font-weight:700;font-size:18px;line-height:1.2;margin-bottom:8px}
+.onepager ol{list-style:decimal;padding-left:1.2em;font-size:15px;line-height:1.5}
+.onepager li{padding:3px 0}
+.followups .d{flex:none;width:3.6em;color:var(--muted)}
+.status.due{border-color:var(--manila-edge);background:#F6EFD6}
 .cap{margin-top:10px;font-size:15px;line-height:1.45;color:var(--muted)}
 .finding-text{font-size:17px;line-height:1.5}
 .finding-text q{font-weight:600}
@@ -430,7 +438,6 @@ h3{font-size:21px;font-weight:700;line-height:1.2}
   .ans-grid{display:grid;grid-template-columns:3fr 9fr;gap:48px;align-items:start}
   .answers h2{font-size:32px;margin:0}
   .faq{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
-  .faq div:last-child{grid-column:1/-1}
 
   /* Close: a short letter, off center */
   .close{padding:128px 0 112px}
@@ -909,24 +916,24 @@ mark.hl{background:transparent;color:inherit}
     <div class="hero-copy">
       <p class="eyebrow">For marketing agencies that are good at the work</p>
       <h1 id="hero-h">Build a client pipeline that doesn't wait on referrals.</h1>
-      <p class="lede">Paste in a prospect's homepage, ads, or welcome email. Client Pipeline gives you one specific finding, quoted in their own words, and three emails in your voice that lead with it.</p>
+      <p class="lede">Enter your website. Client Pipeline learns what you do, comes up with something your customers would actually want, finds the right people, and writes each one their own outreach.</p>
       <a class="btn btn-lg js-apply" href="app/">Request early access</a>
-      <p class="fine">Plans from $300 a month. You send every email yourself.</p>
+      <p class="fine">Plans from $300 a month. You send every message yourself.</p>
     </div>
 
     <figure class="folder">
       <div class="folder-tab"><span class="flabel">Prospect file: regional HVAC company</span></div>
       <div class="folder-body">
         <div class="sheet clip">
-          <p class="label-row"><span class="tag">Example</span><span class="flabel">Their homepage, as you pasted it</span></p>
+          <p class="label-row"><span class="tag">Example</span><span class="flabel">From their homepage</span></p>
           <p class="clip-h"><span class="hm hm-circle" data-mark-id="hero-circle">Excellence in comfort solutions<span class="hm hm-arrow" data-mark-id="hero-arrow" aria-hidden="true"><svg class="hm-ink" viewBox="0 0 160 80" aria-hidden="true" focusable="false"><mask id="hm-reveal-arrow" maskUnits="userSpaceOnUse" x="-10" y="-10" width="180" height="100"><path class="hm-r hm-a1" pathLength="1" d="M4 50C20 33 48 18 86 16C112 15 133 23 149 39"/><path class="hm-r hm-a2" pathLength="1" d="M24 34C46 22 70 18 96 19"/><path class="hm-r hm-a3" pathLength="1" d="M143 21C145 28 147 35 150 41C146 39 141 38 135 37"/></mask><g mask="url(#hm-reveal-arrow)"><path class="hm-a1" d="M4 50C20 33 48 18 86 16C112 15 133 23 149 39"/><path class="hm-a2" d="M24 34C46 22 70 18 96 19"/><path class="hm-a3" d="M143 21C145 28 147 35 150 41C146 39 141 38 135 37"/></g></svg></span><svg class="hm-ink" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><mask id="hm-reveal-circle" maskUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="140"><path class="hm-r hm-c3" pathLength="1" d="M360 26C351 21 342 18 330 15"/><path class="hm-r hm-c1" pathLength="1" d="M360 26C332 14 252 8 170 7C100 6 34 5 14 12C4 18 2 34 3 52C4 70 8 88 34 93C100 100 262 99 340 95C381 93 397 80 397 57C397 34 388 16 350 9C320 4 280 1 236 2"/><path class="hm-r hm-c2" pathLength="1" d="M16 62C14 80 34 91 80 95C170 101 300 100 362 91"/></mask><g mask="url(#hm-reveal-circle)"><path class="hm-c3" d="M360 26C351 21 342 18 330 15"/><path class="hm-c1" d="M360 26C332 14 252 8 170 7C100 6 34 5 14 12C4 18 2 34 3 52C4 70 8 88 34 93C100 100 262 99 340 95C381 93 397 80 397 57C397 34 388 16 350 9C320 4 280 1 236 2"/><path class="hm-c2" d="M16 62C14 80 34 91 80 95C170 101 300 100 362 91"/></g></svg></span><!-- hero-arrow lives inside the circle (kit contract): it starts at the left end of the loop and runs down the clipping margin to hero-note. Aimed in the MARKS block. Hidden below 980px. --></p>
           <p class="clip-sub">Quality service you can count on. Call today for a free estimate.</p>
         </div>
         <div class="stack">
-          <div class="sheet behind b2"><span class="flabel">Day 10 close the loop</span></div>
-          <div class="sheet behind b1"><span class="flabel">Day 3 follow-up</span></div>
-          <article class="sheet email" aria-label="Example draft, email 1 of 3, to Dana">
-            <div class="email-head"><span class="tag">Example</span><span class="flabel">Email 1 of 3</span></div>
+          <div class="sheet behind b2"><span class="flabel">Day 4 follow-up email</span></div>
+          <div class="sheet behind b1"><span class="flabel">Day 2 LinkedIn message</span></div>
+          <article class="sheet email" aria-label="Example draft, the first email to Dana">
+            <div class="email-head"><span class="tag">Example</span><span class="flabel">Day 0 first email</span></div>
             <dl class="hdrs">
               <div><dt>To</dt><dd>Dana, owner of a regional HVAC company</dd></div>
               <div><dt>Subject</dt><dd>Your homepage headline</dd></div>
@@ -952,9 +959,9 @@ mark.hl{background:transparent;color:inherit}
   <div class="wrap obj-grid">
     <h2 id="obj-h">You stay in charge of every word.</h2>
     <ul class="obj-list">
-      <li><strong>It sounds like you.</strong> <span>The drafts are built from two or three emails you've written. You can edit every word before anything goes out.</span></li>
-      <li><strong>Three emails, drafted up front.</strong> <span>The follow-up and the close-the-loop are already written. Change anything you want.</span></li>
-      <li><strong>Quoted, so you can check it.</strong> <span>Every finding quotes the exact words it rests on. Check it against their live page before you send. It takes seconds.</span></li>
+      <li><strong>Written for one person.</strong> <span>No mass emails and no templates. Each message is built around something real on that company's own site.</span></li>
+      <li><strong>Nothing goes out without you.</strong> <span>Read it, change what you want, and send it from your own inbox and your own LinkedIn.</span></li>
+      <li><strong>Quoted, so you can check it.</strong> <span>Every finding quotes the exact words it rests on. If the app can't match the quote to their page, it tells you before you send.</span></li>
     </ul>
   </div>
 </section>
@@ -975,15 +982,15 @@ mark.hl{background:transparent;color:inherit}
       <tbody>
         <tr>
           <td class="then"><span class="side" aria-hidden="true">Waiting on referrals</span>New work shows up when someone remembers your name.</td>
-          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>You pick the companies you want and work that list every week.</td>
+          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>People who fit land on your list every week, and you choose who to write to.</td>
         </tr>
         <tr>
           <td class="then"><span class="side" aria-hidden="true">Waiting on referrals</span>Your cold emails <span class="vh">(crossed out:)</span><span class="hm hm-strike" data-mark-id="ledger-strike">sound like every other agency's</span>.</td>
-          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>Every first email opens with a real finding about their business, in their own words.</td>
+          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>Every first email opens with something real about their business, and something useful for them.</td>
         </tr>
         <tr>
           <td class="then"><span class="side" aria-hidden="true">Waiting on referrals</span>You're guessing where things stand.</td>
-          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>You can see what's drafted, sent, replied, and booked.</td>
+          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>You can see who's due a message today, who replied, and who's booked.</td>
         </tr>
       </tbody>
     </table>
@@ -995,8 +1002,8 @@ mark.hl{background:transparent;color:inherit}
   <div class="wrap">
     <div class="proof-intro">
       <p class="eyebrow">One prospect, start to finish</p>
-      <h2 id="proof-h">See every prospect you're working, from drafted to call booked.</h2>
-      <p>You add the companies you want. The tracker keeps count as each one moves, so you know who needs a nudge and who's ready for a call.</p>
+      <h2 id="proof-h">From someone you've never met to a call on the calendar.</h2>
+      <p>The app finds people who fit and writes to each one about their business. You choose who's worth your time, and you always know who's due next.</p>
     </div>
 
     <figure class="window">
@@ -1013,26 +1020,30 @@ mark.hl{background:transparent;color:inherit}
       <ol class="steps-proof">
         <li class="ps ps1">
           <span class="ps-num">01</span>
-          <h3>What you pasted</h3>
+          <h3>The right person</h3>
           <div class="pasted">
-            <span class="flabel">Homepage text</span>
-            <p>Excellence in comfort solutions.</p>
-            <p>Quality service you can count on. Call today for a free estimate.</p>
+            <p><b>Dana</b>, owner</p>
+            <p>Regional HVAC company, <span style="white-space:nowrap">21-50</span> people</p>
+            <p class="have">Work email checked<br>LinkedIn profile</p>
           </div>
-          <p class="cap">It works from what you paste in.</p>
+          <p class="cap">Why she fits: right size, right area, and she makes the call on marketing.</p>
         </li>
         <li class="ps ps2">
           <span class="ps-num">02</span>
-          <h3>The finding</h3>
+          <h3>What it found</h3>
           <p class="finding-text">The headline says <q>Excellence in comfort solutions.</q> A visitor can't tell what they install or who they serve.</p>
           <span class="wnote">Quoted, so you can check it.</span>
+          <div class="pasted offer">
+            <span class="flabel">What you offer her</span>
+            <p><b>The neighbor test:</b> what a homeowner learns from her page in five seconds.</p>
+          </div>
         </li>
         <li class="ps ps3">
           <span class="ps-num">03</span>
-          <h3>The emails</h3>
+          <h3>Her outreach, all seven touches</h3>
           <div class="followups">
             <details>
-              <summary>Day 0 email 1</summary>
+              <summary><span class="d">Day 0</span> First email</summary>
                 <div class="app-email">
                   <dl class="hdrs">
                     <div><dt>To</dt><dd>Dana, owner of a regional HVAC company</dd></div>
@@ -1040,7 +1051,7 @@ mark.hl{background:transparent;color:inherit}
                   </dl>
                   <div class="email-body">
                     <p>Hi Dana,</p>
-                    <p>I spent a few minutes on your homepage this morning. Your headline says “Excellence in comfort solutions,” and I couldn't tell from it what you install or who you serve.</p>
+                    <p>I spent a few minutes on your homepage this morning. Your headline says &ldquo;Excellence in comfort solutions,&rdquo; and I couldn't tell from it what you install or who you serve.</p>
                     <span class="wnote">One finding. Just one.</span>
                     <p>A neighbor with a broken furnace probably can't either, and they have two other tabs open.</p>
                     <span class="wnote">Their customer, not your service.</span>
@@ -1050,16 +1061,32 @@ mark.hl{background:transparent;color:inherit}
                   </div>
                 </div>
             </details>
-            <details>
-              <summary>Day 3 follow-up</summary>
-              <p>Hi Dana, quick nudge on the homepage note. Happy to send that one-page look if it's useful.</p>
+            <details open>
+              <summary><span class="d">Day 0</span> LinkedIn connection note</summary>
+              <p>Hi Dana, I help home service companies with their websites, and one line on yours stuck with me. Good to connect.</p>
             </details>
             <details>
-              <summary>Day 10 close the loop</summary>
-              <p>Hi Dana, I'll close the loop here. If the homepage moves up your list, the offer stands.</p>
+              <summary><span class="d">Day 2</span> LinkedIn message</summary>
+              <p>Thanks for connecting, Dana. One thing from that one-pager: the free estimate is the best offer on your page, and it's the last thing people read. Want the rest?</p>
+            </details>
+            <details>
+              <summary><span class="d">Day 4</span> Follow-up email</summary>
+              <p>Hi Dana, one more thought. Your page asks people to call today. If the line above it said what you fix and where, that ask would land a lot harder. The one-pager shows what I mean. Want it?</p>
+            </details>
+            <details>
+              <summary><span class="d">Day 5</span> Call opener</summary>
+              <p>Hi Dana, it's Alex. I sent you a note about your homepage headline. Can I ask how most new customers find you right now?</p>
+            </details>
+            <details>
+              <summary><span class="d">Day 7</span> Second LinkedIn message</summary>
+              <p>Here's one you can try today, Dana. Read your headline to a friend and ask what you do. Their answer tells you what to change.</p>
+            </details>
+            <details>
+              <summary><span class="d">Day 10</span> Closing email</summary>
+              <p>Hi Dana, I'll leave this here. The one-page look at your homepage is yours any time it's useful.</p>
             </details>
           </div>
-          <p class="cap">You copy each one and send it from your own inbox.</p>
+          <p class="cap">Open an email in Gmail with one click. LinkedIn messages copy and take you to her profile.</p>
         </li>
         <li class="ps ps4">
           <span class="ps-num">04</span>
@@ -1069,7 +1096,15 @@ mark.hl{background:transparent;color:inherit}
             <span class="subj">Re: Your homepage headline</span>
             <span class="snip">Sure, send it over.</span>
           </div>
-          <p class="built"><span class="what">One-page audit: built</span><span class="tag">Copy</span><span class="tag">Download</span></p>
+          <p class="built"><span class="what">Her one-pager: ready to send</span><span class="tag">Copy</span><span class="tag">Download</span></p>
+          <div class="onepager">
+            <p class="op-t">The neighbor test</p>
+            <ol>
+              <li>What they see first</li>
+              <li>What they still don't know</li>
+              <li>Why they open the next tab</li>
+            </ol>
+          </div>
         </li>
         <li class="ps ps5">
           <span class="ps-num">05</span>
@@ -1083,10 +1118,10 @@ mark.hl{background:transparent;color:inherit}
           <ul class="rows">
             <li><span class="co">Regional HVAC company<span class="who">Dana, owner</span></span><span class="hm hm-stamp" data-mark-id="window-stamp">Replied</span></li>
             <li><span class="co">Family dental group<span class="who">Priya, practice manager</span></span><span class="status">Call booked</span></li>
-            <li><span class="co">Commercial roofing contractor<span class="who">Marcus, president</span></span><span class="status">Sent</span></li>
+            <li><span class="co">Commercial roofing contractor<span class="who">Marcus, president</span></span><span class="status due">LinkedIn message due</span></li>
             <li><span class="co">Boutique law firm<span class="who">Elena, managing partner</span></span><span class="status">Drafted</span></li>
           </ul>
-          <span class="wnote">Your list. You picked them.</span>
+          <span class="wnote">You always know who's due.</span>
         </li>
       </ol>
     </figure>
@@ -1098,31 +1133,31 @@ mark.hl{background:transparent;color:inherit}
   </div>
 </section>
 
-<!-- 5. How it works + the five value assets -->
+<!-- 5. How it works + example ideas -->
 <section class="how" aria-labelledby="how-h">
   <div class="how-band">
     <div class="wrap">
       <p class="eyebrow">How it works</p>
-      <h2 id="how-h">Set it up once. Then every prospect gets a finding and three emails.</h2>
+      <h2 id="how-h">Start with your website. End up talking to the right people.</h2>
       <ol class="timeline">
         <li class="t1">
           <span class="t-num">01</span>
-          <h3>Tell it what you do</h3>
-          <p>Answer nine questions: what you sell and what it costs, who you love working with and who you don't, the first thing you notice wrong when you look at a prospect, what you'd give away on a first call, your proof, and two or three emails you've written so the drafts sound like you.</p>
+          <h3>Your company</h3>
+          <p>Enter your website. The app reads it, looks you up, and comes back with what you sell, who you're best for, and what you can prove. You fix anything it got wrong.</p>
         </li>
         <li class="t2">
           <span class="t-num">02</span>
-          <h3>Get your value asset</h3>
-          <p>The app recommends the one asset that shows off what you sell, and tells you what to look for in each prospect.</p>
+          <h3>Your idea</h3>
+          <p>You get three useful things you could make for that type of customer, with why they'd want each one and the conversation it starts. Pick one, or point it in a new direction.</p>
         </li>
         <li class="t3">
           <span class="t-num">03</span>
-          <h3>Add a prospect</h3>
-          <p>Paste in their homepage text, ads, or welcome email. You get one finding, with the exact words it rests on, and three emails that lead with it: the first email, a follow-up three days later, and a close-the-loop a week after that. Change anything you want.</p>
-          <ol class="dated" aria-label="The three emails for each prospect">
-            <li><b>Day 0</b><span>Email 1</span></li>
-            <li><b>Day 3</b><span>Follow-up</span></li>
-            <li><b>Day 10</b><span>Close the loop</span></li>
+          <h3>Your prospects</h3>
+          <p>The app looks for decision makers who match, up to 25 a week, and ranks them by fit. Choose one and it writes their whole sequence: three emails, a LinkedIn note, two LinkedIn messages, and a call opener. Change anything you want.</p>
+          <ol class="dated" aria-label="How the sequence is spread out">
+            <li><b>Day 0</b><span>First email and LinkedIn note</span></li>
+            <li><b>Days 2 to 7</b><span>Messages, a follow-up, a call</span></li>
+            <li><b>Day 10</b><span>Closing email</span></li>
           </ol>
         </li>
       </ol>
@@ -1131,22 +1166,22 @@ mark.hl{background:transparent;color:inherit}
 
   <div class="assets">
     <div class="wrap assets-grid">
-      <div class="assets-gutter"><span class="hm hm-note" data-mark-id="assets-note">Pick the one you'd sell.</span></div>
+      <div class="assets-gutter"><span class="hm hm-note" data-mark-id="assets-note">Would you open this?</span></div>
       <div class="assets-main">
-        <h3>Lead with the thing you're already great at.</h3>
-        <p>A value asset is one useful thing you make for a prospect before you ask for anything. Setup matches it to what you sell, so your first email shows the kind of work you'd do for them.</p>
+        <h3>Lead with something they'd actually want.</h3>
+        <p>Before you ask for anything, you offer something useful. The app comes up with it around your type of customer, then makes a custom one-pager for each prospect. Here's the kind of thing it's after.</p>
         <table class="index">
-          <caption class="vh">The five value assets, matched to what your agency sells</caption>
-          <thead><tr><th scope="col">If you sell</th><th scope="col">Asset, and what you start from</th><th scope="col">What it looks at</th></tr></thead>
+          <caption class="vh">Example ideas for different types of customers</caption>
+          <thead><tr><th scope="col">If you serve</th><th scope="col">You could lead with</th><th scope="col">Why they'd want it</th></tr></thead>
           <tbody>
-            <tr><td class="sell">Messaging or brand</td><td class="asset"><b>Messaging clarity audit</b><span>From their homepage text</span></td><td class="looks">Whether a first-time visitor can tell what they do and who it's for</td></tr>
-            <tr><td class="sell">SEO</td><td class="asset"><b>Search gap snapshot</b><span>From data you paste from your own SEO tool</span></td><td class="looks">Where they're missing in search, with the evidence</td></tr>
-            <tr><td class="sell">Paid ads</td><td class="asset"><b>Ad teardown</b><span>From their current ads</span></td><td class="looks">The biggest miss in what their ads say</td></tr>
-            <tr><td class="sell">Web design</td><td class="asset"><b>Homepage before-and-after brief</b><span>From their homepage text</span></td><td class="looks">What the top of the page does now, and a stronger version</td></tr>
-            <tr><td class="sell">Email or lifecycle</td><td class="asset"><b>Welcome email rewrite</b><span>From their welcome email</span></td><td class="looks">What it misses, and stronger opening lines</td></tr>
+            <tr><td class="sell">Home service companies</td><td class="asset"><b>The neighbor test</b><span>What a homeowner learns in five seconds</span></td><td class="looks">Homeowners compare a few tabs before they call. This shows what they see.</td></tr>
+            <tr><td class="sell">Cybersecurity vendors</td><td class="asset"><b>The shortlist test</b><span>Their homepage next to two rivals, logos covered</span></td><td class="looks">Marketing keeps hearing "we need to stand out." This is something to show the CEO.</td></tr>
+            <tr><td class="sell">Dental groups</td><td class="asset"><b>The first visit walkthrough</b><span>Booking an appointment, as a new patient sees it</span></td><td class="looks">Patients who give up never say so. This shows where it could happen.</td></tr>
+            <tr><td class="sell">Online stores</td><td class="asset"><b>The unanswered questions list</b><span>What a shopper still wonders on a product page</span></td><td class="looks">It's a to-do list they can hand to whoever owns the page.</td></tr>
+            <tr><td class="sell">Law firms</td><td class="asset"><b>The referral check</b><span>What someone sees after a friend passes on the name</span></td><td class="looks">Referred clients still look a firm up first. This shows what they find.</td></tr>
           </tbody>
         </table>
-        <p class="after">Not sure which one is yours? Setup recommends it for you.</p>
+        <p class="after">These are examples. Yours come from what you sell and who you serve.</p>
       </div>
     </div>
   </div>
@@ -1165,10 +1200,11 @@ mark.hl{background:transparent;color:inherit}
         <p class="price"><span class="amt">$300</span><span class="per">a month</span></p>
         <p class="for">Agencies that want to run it themselves.</p>
         <ul class="incl">
-          <li>Nine setup questions and a value asset recommendation</li>
-          <li>One finding and three emails for every prospect you add</li>
-          <li>The full one-page asset when a prospect replies</li>
-          <li>A tracker for drafted, sent, replied, and call booked</li>
+          <li>Research on your agency, and ideas made for your type of customer</li>
+          <li>Up to 25 best-fit prospects a week, or bring your own list</li>
+          <li>A custom sequence for each one: emails, LinkedIn messages, and a call opener</li>
+          <li>A finished one-pager to send when they reply</li>
+          <li>A tracker that shows who's due today, who replied, and who's booked</li>
         </ul>
         <a class="btn btn-outline js-apply" href="app/">Request early access</a>
       </div>
@@ -1214,11 +1250,12 @@ mark.hl{background:transparent;color:inherit}
   <div class="wrap ans-grid">
     <h2 id="ans-h">Straight answers before you ask.</h2>
     <dl class="faq">
-      <div><dt>Does it send the emails for me?</dt><dd>No. You copy each email and send it from your own inbox, so your name and your domain stay in your hands.</dd></div>
-      <div><dt>Does it find prospects for me?</dt><dd>No. You bring the list. Add the companies you'd love to work with, paste in their material, and the app takes it from there.</dd></div>
-      <div><dt>Does it go read their website?</dt><dd>No. It works from what you paste in: homepage text, ads, or a welcome email. That's also why every finding points back to words you can see.</dd></div>
+      <div><dt>Is this a mass email tool?</dt><dd>No. It works like a good sales rep would: one person at a time, with something useful for each one. There's no blast button.</dd></div>
+      <div><dt>Does it send the messages for me?</dt><dd>No. Emails open in your Gmail, ready to send. LinkedIn messages copy and open the right profile. Your name and your domain stay in your hands.</dd></div>
+      <div><dt>Does it find prospects for me?</dt><dd>Yes. Up to 25 a week, ranked by fit, with their role, LinkedIn, and a checked work email when there's a good one. You choose who makes your list. You can add your own or import one too.</dd></div>
+      <div><dt>Does it read their website?</dt><dd>Yes, the public pages. Every finding quotes the words it rests on, so give it a quick check on their live page before you send.</dd></div>
       <div><dt>Does it guarantee new clients?</dt><dd>No. It helps you start better conversations with the right people. Running the call and winning the work is still yours, and you're good at that part.</dd></div>
-      <div><dt>What do I need to get started?</dt><dd>Answers to nine questions, two or three emails you've written, and a short list of companies you'd love to work with.</dd></div>
+      <div><dt>What do I need to get started?</dt><dd>Your website. If you have two or three emails you've written, paste them in and the drafts will sound more like you.</dd></div>
     </dl>
   </div>
 </section>
@@ -1231,7 +1268,7 @@ mark.hl{background:transparent;color:inherit}
       <p class="body">Request early access with your work email. I review every request personally, and once you're approved you can choose a plan and set up your first prospects right away.</p>
       <p class="signoff"><span class="hm hm-sign" data-mark-id="close-sign">Tyler</span><span class="typed">Tyler Pigott, founder of Client Pipeline</span></p>
       <a class="btn btn-lg js-apply" href="app/">Request early access</a>
-      <p class="fine">Plans from $300 a month. You send every email yourself.</p>
+      <p class="fine">Plans from $300 a month. You send every message yourself.</p>
     </div>
   </div>
 </section>
