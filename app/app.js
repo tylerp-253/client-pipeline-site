@@ -1,4 +1,4 @@
-// Client Pipeline app. Plain JavaScript, no build step.
+// Pipeline Reps app. Plain JavaScript, no build step.
 // Talks to Supabase for sign-in, data and the server functions.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm';
 
@@ -443,7 +443,7 @@ function downloadAsset(p) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-// ---------- the free first idea (one per person, before approval or payment) ----------
+// ---------- the free first idea (one per person, before payment) ----------
 const savedSite = () => { try { return localStorage.getItem('cp:site') || ''; } catch { return ''; } };
 const keepSite = (v) => { try { if (v) localStorage.setItem('cp:site', v); else localStorage.removeItem('cp:site'); } catch { /* private mode */ } };
 async function loadFree() {
@@ -503,11 +503,11 @@ async function loadAccount() {
     history.replaceState(null, '', location.pathname + location.hash);
   }
   const q = state.profile;
-  if (!q || q.status === 'pending') {
-    state.phase = 'pending';
-    // Lets the admin know about the request. The server sends this at most once per person.
-    if (q) invoke('notify', { event: 'signup' }).catch((e) => console.warn('Request notification not sent:', e.message));
+  // Lets the admin know someone new signed up. The server sends this at most once per person.
+  if (q?.status === 'pending') {
+    invoke('notify', { event: 'signup' }).catch((e) => console.warn('Sign-up notification not sent:', e.message));
   }
+  if (!q) state.phase = 'error';
   else if (q.status === 'rejected') state.phase = 'rejected';
   else if (!hasAccess(q)) state.phase = 'plans';
   else {
@@ -516,9 +516,12 @@ async function loadAccount() {
     try { await loadWorkspaces(); } catch (e) { console.error(e); setNotice('Your workspaces could not be loaded. Refresh the page to try again.'); }
   }
   // Not in yet: they can still see their one free idea.
-  if (['pending', 'plans'].includes(state.phase)) await loadFree();
+  if (state.phase === 'plans') {
+    await loadFree();
+    try { if (localStorage.getItem('cp:plans')) { state.showPlans = true; localStorage.removeItem('cp:plans'); } } catch { /* private mode */ }
+  }
   render();
-  if (['pending', 'plans'].includes(state.phase) && savedSite() && !state.free?.done_at) {
+  if (state.phase === 'plans' && savedSite() && !state.free?.done_at) {
     const site = savedSite(); keepSite(''); // once, so a failed run doesn't repeat by itself
     if (domainOf(site)) runFree(site, '');
   }
@@ -526,7 +529,7 @@ async function loadAccount() {
 async function signOut() {
   await sb.auth.signOut();
   sessionUid = null;
-  Object.assign(state, { user: null, profile: null, workspaces: [], wsId: null, prospects: [], adminRows: null, phase: 'signedout', sentTo: '', free: null, view: '' });
+  Object.assign(state, { user: null, profile: null, workspaces: [], wsId: null, prospects: [], adminRows: null, phase: 'signedout', sentTo: '', free: null, showPlans: false, view: '' });
   render();
 }
 
@@ -563,7 +566,7 @@ const clerk = (still) => {
   if (still) el.classList.add('still');
   return el;
 };
-const brand = (href) => h('a', { class: 'brand', href: href || '../', 'aria-label': 'Client Pipeline home' }, markSvg(), h('span', { text: 'Client Pipeline' }));
+const brand = (href) => h('a', { class: 'brand', href: href || '../', 'aria-label': 'Pipeline Reps home' }, markSvg(), h('span', { text: 'Pipeline Reps' }));
 const pageHead = (title, sub, ...actions) => h('div', { class: 'page-head' },
   h('div', { class: 'col' }, h('h1', { text: title }), sub ? (typeof sub === 'string' ? h('p', { text: sub }) : sub) : null),
   actions.filter(Boolean).length ? h('div', { class: 'row' }, actions) : null);
@@ -599,7 +602,6 @@ function render() {
   else if (state.phase === 'loading') view = authFrame(h('div', { class: 'auth-card' }, h('div', { class: 'skeleton', style: 'height:28px;width:60%' }), h('div', { class: 'skeleton', style: 'height:14px' }), h('div', { class: 'skeleton', style: 'height:14px;width:80%' })));
   else if (state.phase === 'error') view = authFrame(viewError());
   else if (state.phase === 'signedout') view = authFrame(viewSignIn(), true);
-  else if (state.phase === 'pending') view = authFrame(viewFree());
   else if (state.phase === 'rejected') view = authFrame(viewRejected());
   else view = authFrame(state.confirming ? viewPlans(true) : viewFree());
   root.replaceChildren(view);
@@ -629,7 +631,7 @@ function signInPitch() {
   return h('div', { class: 'auth-pitch' },
     h('h2', { text: site ? 'Your free idea is one step away.' : 'A little outreach, every day.' }),
     h('p', { text: site ? "We'll read " + site + ', work out who you serve best, and come up with something useful to send them.'
-      : 'Client Pipeline finds people worth talking to, makes something useful for each one, and lines up who to write to next.' }));
+      : 'Pipeline Reps finds people worth talking to, makes something useful for each one, and lines up who to write to next.' }));
 }
 function viewSignIn() {
   const email = h('input', { type: 'email', id: 'email', autocomplete: 'email', placeholder: 'you@youragency.com', value: state.sentTo });
@@ -650,7 +652,7 @@ function viewSignIn() {
       h('p', { class: 'muted', style: 'font-size:15px', text: "Enter your work email. We'll send a sign-in link and a 6-digit code" + (savedSite() ? ', and your idea stays saved for you.' : '. No password to remember.') }),
       field('email', 'Work email', email),
       h('button', { type: 'submit', class: 'primary' }, 'Email me a sign-in link'),
-      h('p', { class: 'faint', text: 'New here? You get one free idea right away. Tyler reads every request before the full app opens.' }));
+      h('p', { class: 'faint', text: 'New here? You get one free idea right away. Pick a plan when you want the rest.' }));
   } else {
     const code = h('input', { type: 'text', id: 'code', class: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '10', placeholder: '000000' });
     const verify = async (e) => {
@@ -693,19 +695,16 @@ function freeStart() {
     h('details', { open: !!notes.value }, h('summary', { text: "Tell us something your website doesn't say" }), h('label', { for: 'free-notes', class: 'sr', text: 'Anything your website does not say' }), notes),
     h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary big' }, 'Show me an idea')));
 }
-const waitingNote = () => h('div', { class: 'waiting' }, h('h2', { text: "You're on the list" }),
-  h('p', { text: "Tyler reads every request himself. We'll email you as soon as yours is approved, and you can start right here." }),
-  h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', onclick: () => loadAccount() }, 'Check again')));
-// Everyone who can't use the full app yet lands here.
+// Everyone who hasn't paid lands here: their free idea first, then the plans.
 function viewFree() {
-  const approved = state.phase === 'plans', idea = freeIdea();
-  if (idea) return viewFirstIdea(idea, approved);
-  if (approved) return h('div', { class: 'stack', style: 'width:100%;max-width:900px;gap:40px;align-items:center' }, state.free?.done_at ? null : freeStart(), viewPlans(true));
-  if (state.free?.done_at) return h('div', { class: 'auth-card' }, waitingNote());
-  return h('div', { class: 'stack', style: 'width:100%;max-width:440px' }, freeStart(), waitingNote());
+  const idea = freeIdea(); if (idea && !state.showPlans) return viewFirstIdea(idea);
+  // Past customers, and anyone whose free idea is used up, go straight to the plans.
+  if (state.showPlans || state.profile?.subscription_status || state.free?.done_at) return viewPlans(true);
+  return h('div', { class: 'stack', style: 'width:100%;max-width:440px' }, freeStart(),
+    h('p', { class: 'muted', style: 'text-align:center' }, 'Already sure? ', h('button', { type: 'button', class: 'linkish', onclick: () => { state.showPlans = true; render(); window.scrollTo(0, 0); } }, 'See the plans')));
 }
 const countText = (n) => (n >= 10000 ? '10,000+' : n.toLocaleString('en-US'));
-function viewFirstIdea(x, approved) {
+function viewFirstIdea(x) {
   const w = freeWs(), m = state.free.matches, focus = str(w?.intake?.focus);
   const say = str(x.sample).trim();
   return h('div', { class: 'first' },
@@ -721,17 +720,15 @@ function viewFirstIdea(x, approved) {
         h('section', { class: 'match' },
           h('h2', { text: m?.total ? countText(m.total) + (m.total === 1 ? ' person fits' : ' people fit') + ' this right now.' : "Next, we find the people who'd want this." }),
           m?.sample?.length ? h('ul', {}, m.sample.map((t) => h('li', { text: [t.role, t.industry, t.place].filter(Boolean).join(', ') }))) : h('p', { text: 'Up to 25 a week, with everything written for each one.' }),
-          approved ? [h('button', { type: 'button', class: 'gold', onclick: () => startCheckout('app') }, 'Start writing to them, $300 a month'),
-            h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('coaching') }, 'Or run it with a coach, $1,500 a month'),
-            h('p', { class: 'fine', text: 'Month to month. Cancel any time. Plan to keep at it, because a little every day is what works.' })]
-            : [h('p', { class: 'list-h', text: "You're on the list." }), h('p', { class: 'fine', text: "Tyler reads every request himself. We'll email you as soon as yours is approved, and you can start right here." }),
-              h('button', { type: 'button', class: 'ghost', onclick: () => loadAccount() }, 'Check again')]),
+          h('button', { type: 'button', class: 'gold', onclick: () => startCheckout('app') }, 'Start writing to them, $300 a month'),
+          h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('coaching') }, 'Or run it with a coach, $1,500 a month'),
+          h('p', { class: 'fine', text: 'Renews every month until you cancel, which you can do any time in Billing. Plan to keep at it, because a little every day is what works.' })),
         w?.brief?.summary ? h('section', { class: 'learned' }, h('h2', { text: 'What we learned about you' }), h('p', { text: w.brief.summary })) : null,
         h('p', { class: 'faint', text: 'This is your one free idea. Your research is saved, so nothing starts over when you join.' }))));
 }
 function viewRejected() {
   return h('div', { class: 'auth-card' }, h('h1', { text: "We're not a fit right now" }),
-    h('p', { text: "Thanks for your interest in Client Pipeline. Early access is limited, and we can't open an account for you at the moment. If you think this is a mistake, reply to any email from us." }));
+    h('p', { text: "Thanks for your interest in Pipeline Reps. Early access is limited, and we can't open an account for you at the moment. If you think this is a mistake, reply to any email from us." }));
 }
 function planCard(pl, current) {
   return h('div', { class: 'plan' + (pl.main ? ' main' : '') },
@@ -749,9 +746,9 @@ function viewPlans(standalone) {
   }
   return h('div', { class: 'stack', style: 'width:100%;max-width:900px' },
     h('div', { class: 'col', style: 'gap:6px' },
-      standalone ? h('p', { class: 'hand', text: "You're approved." }) : null,
+      standalone ? h('p', { class: 'hand', text: 'Ready when you are.' }) : null,
       h('h1', { text: 'Choose your plan' }),
-      h('p', { class: 'muted', style: 'font-size:15px', text: 'Month to month, cancel any time from Billing. Plan to keep at it, because a little every day is what works. Payment is handled by Stripe.' })),
+      h('p', { class: 'muted', style: 'font-size:15px', text: 'Plans renew every month until you cancel, which you can do any time in Billing. Plan to keep at it, because a little every day is what works. Payment is handled by Stripe.' })),
     h('div', { class: 'plans' }, PLANS.map((pl) => planCard(pl, false))),
     h('p', { class: 'faint', text: 'Interested in the mastermind? It is by invitation. Reply to your welcome email and Tyler will tell you more.' }));
 }
@@ -1251,7 +1248,7 @@ function viewSetupSummary(w) {
   return out;
 }
 
-const chip = (status) => h('span', { class: 'chip s-' + str(status).replace(/\s+/g, ''), text: status });
+const chip = (status, label) => h('span', { class: 'chip s-' + str(status).replace(/\s+/g, ''), text: label || status });
 const addedThisWeek = () => { const cut = Date.now() - 7 * 864e5; return state.prospects.filter((p) => inPipeline(p) && Date.parse(p.created_at) >= cut).length; };
 const suggestedThisWeek = () => { const cut = Date.now() - 7 * 864e5; return state.prospects.filter((p) => p.source === 'suggested' && Date.parse(p.created_at) >= cut).length; };
 // ---------- the outreach sequence ----------
@@ -1863,9 +1860,9 @@ async function setAccess(row, status, comped) {
     busy(true, 'Emailing ' + row.email + '...');
     try {
       const out = await invoke('notify', { event: 'approved', target: row.id });
-      setNotice(out?.sent ? 'Approved. We emailed ' + row.email + ' to let them know.' : 'Approved.', 'success');
+      setNotice(out?.sent ? 'Access is open. We emailed ' + row.email + ' to let them know.' : 'Access is open.', 'success');
     } catch (e) {
-      setNotice('Approved, but the welcome email did not send (' + e.message + ') Let ' + row.email + ' know yourself.', 'error');
+      setNotice('Access is open, but the welcome email did not send (' + e.message + ') Let ' + row.email + ' know yourself.', 'error');
     }
   }
   busy(false);
@@ -1876,20 +1873,20 @@ function viewAdmin() {
   const rows = state.adminRows, pending = rows.filter((r) => r.status === 'pending');
   const action = (label, fn, cls) => h('button', { type: 'button', class: 'small ' + (cls || ''), onclick: fn }, label);
   return h('div', { class: 'stack' },
-    pageHead('People', pending.length ? pending.length + ' waiting for approval.' : 'Nobody is waiting for approval.',
+    pageHead('People', pending.length ? pending.length + (pending.length === 1 ? ' person has' : ' people have') + ' signed up without a plan yet.' : 'Everyone here has access or has been turned away.',
       h('button', { type: 'button', onclick: () => { state.adminRows = null; render(); } }, 'Refresh')),
     h('div', { class: 'sheet flush' }, h('div', { class: 'tablebox' }, h('table', {},
       h('thead', {}, h('tr', {}, ['Email', 'Joined', 'Access', 'Plan', ''].map((t) => h('th', { text: t })))),
       h('tbody', {}, rows.map((r) => h('tr', {},
         h('td', {}, h('b', { text: r.email }), r.is_admin ? h('span', { class: 'faint', text: '  admin' }) : null),
         h('td', { text: fmtDate(r.created_at) }),
-        h('td', {}, chip(r.status), r.comped ? h('span', { class: 'faint', text: '  comped' }) : null),
+        h('td', {}, chip(r.status, { pending: 'No plan yet', approved: 'Open', rejected: 'Turned away' }[r.status]), r.comped ? h('span', { class: 'faint', text: '  free' }) : null),
         h('td', { text: r.plan ? (PLANS.find((x) => x.id === r.plan)?.name || r.plan) + ', ' + (r.subscription_status || '') : (r.subscription_status || 'none') }),
         h('td', {}, h('div', { class: 'row', style: 'gap:6px;flex-wrap:nowrap' },
-          r.status !== 'approved' ? action('Approve', () => setAccess(r, 'approved', r.comped), 'primary') : null,
-          r.status !== 'rejected' && !r.is_admin ? action('Reject', () => setAccess(r, 'rejected', r.comped), 'danger') : null,
-          r.status === 'approved' && !r.is_admin ? action(r.comped ? 'Remove comp' : 'Comp access', () => setAccess(r, 'approved', !r.comped)) : null)))))))),
-    h('p', { class: 'faint', text: 'Approving someone lets them choose a plan. Comping gives them access without paying, for testers and early partners.' }));
+          r.status === 'pending' ? action('Give free access', () => setAccess(r, 'approved', true)) : r.status === 'rejected' ? action('Let them back in', () => setAccess(r, 'pending', false)) : null,
+          r.status !== 'rejected' && !r.is_admin ? action('Turn away', () => setAccess(r, 'rejected', r.comped), 'danger') : null,
+          r.status === 'approved' && !r.is_admin ? action(r.comped ? 'Remove free access' : 'Give free access', () => setAccess(r, 'approved', !r.comped)) : null)))))))),
+    h('p', { class: 'faint', text: 'People get in by choosing a plan, with nothing for you to approve. Free access is for testers and early partners. Turning someone away blocks the app but does not cancel a plan they pay for. Do that in Stripe.' }));
 }
 
 // ---------- start ----------
@@ -1901,6 +1898,7 @@ window.addEventListener('hashchange', () => { const v = viewFromHash(); if (v &&
 
 async function boot() {
   const site = new URLSearchParams(location.search).get('site');
+  if (new URLSearchParams(location.search).has('plans')) { try { localStorage.setItem('cp:plans', '1'); } catch { /* private mode */ } history.replaceState(null, '', location.pathname + location.hash); }
   if (site) { keepSite(site.trim().slice(0, 300)); history.replaceState(null, '', location.pathname + location.hash); }
   state.view = viewFromHash();
   if (!CFG.supabaseUrl || !CFG.supabaseKey) { state.phase = 'unconfigured'; render(); return; }

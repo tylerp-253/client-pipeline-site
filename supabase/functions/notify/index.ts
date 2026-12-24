@@ -1,15 +1,15 @@
-// Client Pipeline: notification emails, sent through Resend.
+// Pipeline Reps: notification emails, sent through Resend.
 //
-//   { event: "signup" }                  called by the app when a new person lands on
-//                                        "You're on the list". Emails the admin, once.
-//   { event: "approved", target: "<id>" } called by the app when an admin approves someone.
+//   { event: "signup" }                  called by the app when a new person first
+//                                        signs in. Emails the admin, once.
+//   { event: "approved", target: "<id>" } called by the app when an admin gives someone access.
 //                                        Emails that person, once. Only admins can call it.
 //
 // Each email is sent at most once per person: the profile records when it went out.
 //
 // Secrets this function reads (Edge Functions > Secrets):
 //   RESEND_API_KEY   required, from resend.com (the same account as your sign-in emails)
-//   NOTIFY_FROM      required, e.g. Client Pipeline <hello@mail.tylerpigott.com>,
+//   NOTIFY_FROM      required, e.g. Pipeline Reps <hello@mail.tylerpigott.com>,
 //                    on a domain you've verified in Resend
 //   ADMIN_EMAIL      optional, who hears about new requests, defaults to me@tylerpigott.com
 //   APP_URL          required (already set for checkout)
@@ -101,12 +101,13 @@ async function release(id: string, column: string): Promise<void> {
 
 async function sendEmail(to: string, subject: string, text: string, replyTo?: string): Promise<void> {
   const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('NOTIFY_FROM');
+  const address = from?.match(/<([^>]+)>/)?.[1] ?? from; // the name people see always matches the app
   if (!key || !from) throw Object.assign(new Error('Email is not set up'), { code: 'not_configured' });
   const html = text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>').replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')}</p>`).join('');
   const res = await fetch(Deno.env.get('RESEND_API_URL') || 'https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    body: JSON.stringify({ from: `Pipeline Reps <${address}>`, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   if (!res.ok) {
     console.error('Resend error', res.status, (await res.text()).slice(0, 500));
@@ -131,9 +132,10 @@ export async function handler(req: Request): Promise<Response> {
       if (me.status !== 'pending') return reply(200, { sent: false, reason: 'not_pending' });
       if (!(await claim(me.id, 'signup_notified_at'))) return reply(200, { sent: false, reason: 'already_sent' });
       try {
-        await sendEmail(admin, `New early access request: ${me.email}`,
-          `${me.email} just requested early access to Client Pipeline.\n\n` +
-          `Approve or reject them in the Admin tab:\n${appUrl}#admin`);
+        await sendEmail(admin, `New sign-up: ${me.email}`,
+          `${me.email} just signed up for Pipeline Reps.\n\n` +
+          `They can see their one free idea and choose a plan on their own, so there's nothing you need to do. ` +
+          `To give them free access, or turn them away, open the Admin tab:\n${appUrl}#admin`);
       } catch (e) { await release(me.id, 'signup_notified_at'); throw e; }
       return reply(200, { sent: true });
     }
@@ -146,10 +148,10 @@ export async function handler(req: Request): Promise<Response> {
       if (target.status !== 'approved') return reply(200, { sent: false, reason: 'not_approved' });
       if (!(await claim(target.id, 'approved_notified_at', '&status=eq.approved'))) return reply(200, { sent: false, reason: 'already_sent' });
       try {
-        await sendEmail(target.email, "You're approved for Client Pipeline",
+        await sendEmail(target.email, "You're in: Pipeline Reps is open for you",
           'Hi there,\n\n' +
-          'Good news: your early access to Client Pipeline is approved.\n\n' +
-          `Sign in here to choose your plan and set up your first workspace:\n${appUrl}\n\n` +
+          'Good news: your access to Pipeline Reps is open.\n\n' +
+          `Sign in here to get started:\n${appUrl}\n\n` +
           "Start with the example data if you want to see how it works before you add your own prospects. And if you get stuck on anything, just reply to this email. It comes straight to me.\n\n" +
           "I'm glad you're here. Let's go build your pipeline.\n\n" +
           'Tyler', admin);

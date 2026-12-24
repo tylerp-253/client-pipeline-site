@@ -1,8 +1,8 @@
-// Client Pipeline: the AI writing function.
+// Pipeline Reps: the AI writing function.
 //
 // The app sends a task name and the agency's own data. The prompts live
 // here on the server, so nobody can use your Claude API key for anything
-// else. Every call checks that the person is signed in, approved and paid
+// else. Every call checks that the person is signed in and paid
 // up (or comped), and counts against a daily limit.
 //
 // Tasks:
@@ -16,7 +16,7 @@
 //   asset     the finished one-page piece
 //   recap     the coach's kickoff recap
 //   rewrite   one message, said a different way
-//   free_brief, free_idea   the one free idea each person gets before approval or payment
+//   free_brief, free_idea   the one free idea each person gets before payment
 //   status    which optional services are connected (not counted)
 //
 // Secrets this function reads (set them under Edge Functions > Secrets):
@@ -599,7 +599,7 @@ export async function handler(req: Request): Promise<Response> {
       if (JSON.stringify(body).length > 20_000) return fail(413, 'too_large', 'That is too much text. Shorten your notes.');
       return body.task === 'free_brief' ? await freeBrief(user, body.data ?? {}) : await freeIdea(user);
     }
-    if (!profile || profile.status !== 'approved') return fail(403, 'not_approved', 'Your account is waiting for approval.');
+    if (!profile || profile.status !== 'approved') return fail(403, 'not_approved', 'Choose a plan to use the full app.');
     if (!hasAccess(profile)) return fail(402, 'no_plan', 'Choose a plan to use the writing features.');
     if (!body) return fail(400, 'bad_request', 'The request was not valid JSON.');
     if (JSON.stringify(body ?? {}).length > 100_000) return fail(413, 'too_large', 'That is too much text. Shorten the pasted material.');

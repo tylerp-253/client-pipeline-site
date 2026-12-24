@@ -1,4 +1,4 @@
-// Client Pipeline: receives Stripe events and keeps each profile's plan and
+// Pipeline Reps: receives Stripe events and keeps each profile's plan and
 // subscription status in step with Stripe.
 //
 // In Stripe, add a webhook endpoint pointing at this function's URL with these
@@ -90,7 +90,14 @@ async function syncSubscription(sub: any, userHint?: string | null): Promise<voi
   });
   if (!res.ok) throw new Error(`Profile update failed: ${res.status} ${await res.text()}`);
   const rows = await res.json();
-  if (!rows.length) console.warn('No profile matched subscription', sub.id, filter);
+  if (!rows.length) { console.warn('No profile matched subscription', sub.id, filter); return; }
+  // Paying opens the app. Someone an admin turned away stays turned away.
+  if (['active', 'trialing'].includes(sub.status)) {
+    const open = await fetch(`${SUPABASE_URL}/rest/v1/profiles?${filter}&status=eq.pending`, {
+      method: 'PATCH', headers: serverHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ status: 'approved' }),
+    });
+    if (!open.ok) throw new Error(`Opening access failed: ${open.status} ${await open.text()}`);
+  }
 }
 
 export async function handler(req: Request): Promise<Response> {

@@ -1,6 +1,7 @@
-// Client Pipeline: start a Stripe Checkout for a subscription.
+// Pipeline Reps: start a Stripe Checkout for a subscription.
 //
-// The app sends { plan: "app" | "coaching" }. Only approved people can buy.
+// The app sends { plan: "app" | "coaching" }. Anyone signed in can buy,
+// unless an admin turned them away.
 // Returns { url } to redirect the browser to Stripe.
 //
 // Secrets this function reads (Edge Functions > Secrets):
@@ -122,7 +123,7 @@ export async function handler(req: Request): Promise<Response> {
     const user = await signedInUser(req);
     if (!user) return fail(401, 'not_signed_in', 'Sign in again, then retry.');
     const profile = await loadProfile(user.id);
-    if (!profile || (profile.status !== 'approved')) return fail(403, 'not_approved', 'Your account is waiting for approval.');
+    if (!profile || profile.status === 'rejected') return fail(403, 'not_approved', "We can't open an account for you right now.");
     if (['active', 'trialing', 'past_due'].includes(profile.subscription_status ?? '')) {
       return fail(409, 'already_subscribed', 'You already have a plan. Use Manage billing to change it.');
     }

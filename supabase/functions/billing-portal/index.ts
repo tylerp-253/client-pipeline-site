@@ -1,4 +1,4 @@
-// Client Pipeline: open Stripe's customer portal so people can update their
+// Pipeline Reps: open Stripe's customer portal so people can update their
 // card, switch plans, see invoices or cancel. Returns { url }.
 //
 // Secrets: STRIPE_SECRET_KEY, APP_URL (same as create-checkout), ALLOWED_ORIGIN optional.

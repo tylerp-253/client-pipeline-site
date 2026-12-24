@@ -1,11 +1,11 @@
-# Client Pipeline
+# Pipeline Reps
 
 The outbound system for marketing agencies: a landing page and the app behind it.
 
 | Path | What it is |
 | --- | --- |
 | `index.html` | The public landing page. Its buttons and "Sign in" link go to the app. |
-| `app/` | The app: magic-link sign-in, approval, Stripe plans, admin, and the workspace tools (setup that researches the agency from its website and invents a value idea for its type of customer; prospects found through Moltsets or web search, up to 25 a week, added by website, or imported from a CSV; a custom sequence for each one across email, LinkedIn and phone; one-page pieces; tracker). Plain HTML and JavaScript, no build step. |
+| `app/` | The app: magic-link sign-in, one free idea, Stripe plans, admin, and the workspace tools (setup that researches the agency from its website and invents a value idea for its type of customer; prospects found through Moltsets or web search, up to 25 a week, added by website, or imported from a CSV; a custom sequence for each one across email, LinkedIn and phone; one-page pieces; tracker). Plain HTML and JavaScript, no build step. |
 | `app/config.js` | The Supabase Project URL and publishable key. The only settings that live in this repository. |
 | `supabase/migrations/` | The database: tables, row-level security, approval and usage-limit functions. |
 | `supabase/functions/` | Server functions: `ai` (research, ideas, people search and writing, with its prompts in `prompts.ts`), `create-checkout`, `billing-portal`, `stripe-webhook`, `notify` (request and approval emails). |
@@ -15,10 +15,9 @@ GitHub Pages serves `index.html` and `app/` straight from the `main` branch.
 
 ## How access works
 
-1. Someone signs in with their email (link or 6-digit code). That creates a **pending** profile, and me@tylerpigott.com gets an email.
-2. An admin approves them in the app's **Admin** tab, which emails them that they're in.
-3. They choose a plan and pay through Stripe Checkout. The Stripe webhook switches their access on.
-4. Admins, and anyone an admin comps, get access without paying.
+1. Someone signs in with their email (link or 6-digit code). That creates a **pending** profile, and me@tylerpigott.com gets an email. They get one free idea.
+2. They choose a plan and pay through Stripe Checkout. The Stripe webhook switches their access on right away.
+3. Admins, and anyone given free access in the **Admin** tab, get in without paying. An admin can also turn someone away there.
 
 The AI prompts live in the `ai` function, never in the browser, so the Claude API key can only be used for the app's own tasks, and each person has a daily cap.
 
