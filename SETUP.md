@@ -119,6 +119,7 @@ In Supabase, **Edge Functions > Secrets**, add:
 | `APP_URL` | `APP_URL` |
 | `ALLOWED_ORIGIN` | `https://tylerp-253.github.io` (optional, locks the functions to your site) |
 | `AI_DAILY_LIMIT` | optional, defaults to `150` |
+| `FREE_IDEA_DAILY_LIMIT` | optional, defaults to `40`. How many free first ideas the app gives out per day, across everyone. Each person gets one, ever. |
 | `ANTHROPIC_MODEL` | optional, defaults to `claude-sonnet-5-5` |
 | `RESEND_API_KEY` | your Resend API key from step 4 (sends the two notification emails) |
 | `NOTIFY_FROM` | the sender for those emails, on your verified Resend domain, e.g. `Client Pipeline <hello@mail.tylerpigott.com>` |
@@ -132,7 +133,7 @@ Supabase gives the functions your project URL and secret key automatically.
 
 | Function name | File |
 | --- | --- |
-| `ai` | `supabase/functions/ai/index.ts` |
+| `ai` | `supabase/functions/ai/index.ts`, plus `lib.ts` and `prompts.ts` from the same folder |
 | `create-checkout` | `supabase/functions/create-checkout/index.ts` |
 | `billing-portal` | `supabase/functions/billing-portal/index.ts` |
 | `stripe-webhook` | `supabase/functions/stripe-webhook/index.ts` |

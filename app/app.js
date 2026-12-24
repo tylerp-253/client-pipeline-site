@@ -79,8 +79,8 @@ const WEEK_TARGET = 15;
 let sb = null;
 const state = {
   phase: 'loading', user: null, profile: null, workspaces: [], wsId: null, prospects: [],
-  open: null, view: 'setup', toasts: [], menu: null, sheet: null, filter: 'all', q: '', touch: null, loadingWs: false, focusDrawer: false, busy: false, confirm: null, sentTo: '', adminRows: null, confirming: false,
-  setup: null, autoPlays: null, addMode: null, csv: null, people: null, picks: null,
+  open: null, view: '', toasts: [], menu: null, sheet: null, filter: 'all', q: '', touch: null, loadingWs: false, focusDrawer: false, busy: false, confirm: null, sentTo: '', adminRows: null, confirming: false,
+  setup: null, autoPlays: null, addMode: null, csv: null, people: null, picks: null, free: null, todayKey: null,
 };
 const queues = {};
 
@@ -131,6 +131,9 @@ const WORK = {
   research: { secs: 45, hint: 'This usually takes about a minute.', steps: ['Reading their site', 'Looking for the one clear gap', 'Checking for recent news', 'Writing the emails, LinkedIn messages and call opener'] },
   find: { secs: 60, hint: 'This usually takes about a minute.', steps: ['Searching the web for companies like your best clients', 'Checking each one against your ideal client', 'Scoring the best fits', 'Making sure every company is real'] },
   findPeople: { secs: 30, hint: 'This usually takes under a minute.', steps: ['Turning your ideal client into a search', 'Finding real people who match', 'Checking for a good work email', 'Scoring the best fits'] },
+  free_brief: { secs: 50, hint: 'Good research takes a minute or so.', steps: ['Reading your website, page by page', 'Checking what the web says about you', 'Working out who you serve best'] },
+  free_idea: { secs: 25, hint: 'Nearly there.', steps: ['Thinking like your customer', 'Finding something they would actually want', 'Counting the people who fit'] },
+  rewrite: { secs: 7, hint: 'Just a few seconds.', steps: ['Finding another way in', 'Keeping the facts the same'] },
   asset: { secs: 20, hint: 'This usually takes about 20 seconds.', steps: ['Laying out the page', 'Writing each section', 'Adding a simple next step'] },
   recap: { secs: 10, hint: 'This usually takes about 10 seconds.', steps: ['Reading your coach notes', 'Writing the recap'] },
 };
@@ -440,6 +443,31 @@ function downloadAsset(p) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// ---------- the free first idea (one per person, before approval or payment) ----------
+const savedSite = () => { try { return localStorage.getItem('cp:site') || ''; } catch { return ''; } };
+const keepSite = (v) => { try { if (v) localStorage.setItem('cp:site', v); else localStorage.removeItem('cp:site'); } catch { /* private mode */ } };
+async function loadFree() {
+  const [f, w] = await Promise.all([sb.from('free_ideas').select('*').maybeSingle(), sb.from('workspaces').select('*').order('created_at', { ascending: true })]);
+  if (f.error || w.error) { console.error(f.error || w.error); return; }
+  state.free = f.data || null; state.workspaces = w.data || [];
+}
+const freeWs = () => state.workspaces.find((w) => w.id === state.free?.workspace_id) || null;
+const freeIdea = () => (state.free?.done_at ? freeWs()?.plays?.[0] || null : null);
+async function runFree(url, notes) {
+  if (!freeWs()?.brief || url || notes) {
+    const r = await ask(url ? 'Learning everything we can about ' + domainOf(url) + '.' : 'Learning about your agency from your notes.', 'free_brief', { url, notes });
+    if (!r) { render(); return; }
+    state.workspaces = [...state.workspaces.filter((x) => x.id !== r.workspace.id), r.workspace];
+    state.free = { ...state.free, workspace_id: r.workspace.id };
+  }
+  const got = await ask('Coming up with something your customers would want.', 'free_idea', {});
+  if (!got) { render(); return; }
+  const w = freeWs(); if (w) w.plays = [got.idea];
+  state.free = { ...state.free, matches: got.matches, done_at: new Date().toISOString() };
+  keepSite('');
+  render(); window.scrollTo(0, 0);
+}
+
 // ---------- account flow ----------
 let sessionUid; // the user the screen was last loaded for; token refreshes don't reload
 async function onSession(session) {
@@ -487,18 +515,25 @@ async function loadAccount() {
     if (state.people === null) loadFeatures();
     try { await loadWorkspaces(); } catch (e) { console.error(e); setNotice('Your workspaces could not be loaded. Refresh the page to try again.'); }
   }
+  // Not in yet: they can still see their one free idea.
+  if (['pending', 'plans'].includes(state.phase)) await loadFree();
   render();
+  if (['pending', 'plans'].includes(state.phase) && savedSite() && !state.free?.done_at) {
+    const site = savedSite(); keepSite(''); // once, so a failed run doesn't repeat by itself
+    if (domainOf(site)) runFree(site, '');
+  }
 }
 async function signOut() {
   await sb.auth.signOut();
   sessionUid = null;
-  Object.assign(state, { user: null, profile: null, workspaces: [], wsId: null, prospects: [], adminRows: null, phase: 'signedout', sentTo: '' });
+  Object.assign(state, { user: null, profile: null, workspaces: [], wsId: null, prospects: [], adminRows: null, phase: 'signedout', sentTo: '', free: null, view: '' });
   render();
 }
 
 // ---------- rendering ----------
 // Small line icons, drawn to match the clerk: round caps, 1.8 stroke.
 const ICONS = {
+  today: '<rect x="4" y="5" width="16" height="15.5" rx="2"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4M9 15l2.2 2.2L15.5 13"/>',
   setup: '<path d="M9 4h6M8 3h8a1 1 0 0 1 1 1v1H7V4a1 1 0 0 1 1-1z"/><path d="M7 5H5.5A1.5 1.5 0 0 0 4 6.5v13A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18.5 5H17"/><path d="M8 11l1.5 1.5L12 10M8 16.5l1.5 1.5 2.5-2.5M14 11.5h3M14 17h3"/>',
   prospects: '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M8 13h8M8 16h5"/>',
   tracker: '<path d="M4 20h16"/><path d="M6.5 16v-4M11 16V8M15.5 16v-6M20 16V5" transform="translate(-.5 0)"/>',
@@ -564,16 +599,16 @@ function render() {
   else if (state.phase === 'loading') view = authFrame(h('div', { class: 'auth-card' }, h('div', { class: 'skeleton', style: 'height:28px;width:60%' }), h('div', { class: 'skeleton', style: 'height:14px' }), h('div', { class: 'skeleton', style: 'height:14px;width:80%' })));
   else if (state.phase === 'error') view = authFrame(viewError());
   else if (state.phase === 'signedout') view = authFrame(viewSignIn(), true);
-  else if (state.phase === 'pending') view = authFrame(viewPending());
+  else if (state.phase === 'pending') view = authFrame(viewFree());
   else if (state.phase === 'rejected') view = authFrame(viewRejected());
-  else view = authFrame(viewPlans(true));
+  else view = authFrame(state.confirming ? viewPlans(true) : viewFree());
   root.replaceChildren(view);
   document.body.classList.toggle('locked', state.phase === 'app' && !!(state.sheet || (state.open && state.view === 'prospects')));
   window.scrollTo(0, y);
   if (state.focusDrawer) { state.focusDrawer = false; const c = document.querySelector('.drawer [data-close], .dialog [data-close]'); if (c) c.focus(); }
 }
 function authFrame(content) {
-  return h('div', { class: 'auth' },
+  return h('div', { class: 'auth' + (state.phase === 'signedout' ? ' cover' : '') },
     h('header', { class: 'auth-top' }, brand(),
       state.user ? h('div', { class: 'row' }, h('span', { class: 'muted', text: state.user.email || '' }), h('button', { type: 'button', class: 'quiet small', onclick: signOut }, 'Sign out')) : h('span', { class: 'pill', text: 'Early access' })),
     h('main', { class: 'auth-body', id: 'main' }, content));
@@ -590,14 +625,11 @@ function viewError() {
       h('button', { type: 'button', class: 'quiet', onclick: signOut }, 'Sign out')));
 }
 function signInPitch() {
+  const site = domainOf(savedSite());
   return h('div', { class: 'auth-pitch' },
-    h('h2', { text: 'Outreach that opens with something useful.' }),
-    h('p', { text: "The app learns your agency, comes up with something your customers would actually want, and writes custom outreach to each person. You review, you send, you book the call." }),
-    h('div', { class: 'pitch-card', 'aria-hidden': 'true' },
-      h('p', { class: 'who', text: 'Example prospect file' }),
-      h('div', { class: 'lines' }, h('div', { class: 'ln' }), h('div', { class: 'ln' })),
-      h('p', { class: 'found' }, 'Their headline, ', h('span', { class: 'quote', text: '"The all-in-one platform for modern operations"' }), ", never says who it's for."),
-      h('p', { class: 'hand note', text: 'That becomes the first line.' })));
+    h('h2', { text: site ? 'Your free idea is one step away.' : 'A little outreach, every day.' }),
+    h('p', { text: site ? "We'll read " + site + ', work out who you serve best, and come up with something useful to send them.'
+      : 'Client Pipeline finds people worth talking to, makes something useful for each one, and lines up who to write to next.' }));
 }
 function viewSignIn() {
   const email = h('input', { type: 'email', id: 'email', autocomplete: 'email', placeholder: 'you@youragency.com', value: state.sentTo });
@@ -614,11 +646,11 @@ function viewSignIn() {
   let card;
   if (!state.sentTo) {
     card = h('form', { class: 'auth-card', onsubmit: send, novalidate: true },
-      h('h1', { text: 'Sign in or request access' }),
-      h('p', { class: 'muted', style: 'font-size:15px', text: "Enter your work email. We'll send you a sign-in link and a 6-digit code. No password to remember." }),
+      h('h1', { text: savedSite() ? 'Where should we send it?' : 'Sign in or get started' }),
+      h('p', { class: 'muted', style: 'font-size:15px', text: "Enter your work email. We'll send a sign-in link and a 6-digit code" + (savedSite() ? ', and your idea stays saved for you.' : '. No password to remember.') }),
       field('email', 'Work email', email),
       h('button', { type: 'submit', class: 'primary' }, 'Email me a sign-in link'),
-      h('p', { class: 'faint', text: 'New here? Signing in creates your request. Tyler reviews every request before access opens.' }));
+      h('p', { class: 'faint', text: 'New here? You get one free idea right away. Tyler reads every request before the full app opens.' }));
   } else {
     const code = h('input', { type: 'text', id: 'code', class: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '10', placeholder: '000000' });
     const verify = async (e) => {
@@ -642,12 +674,60 @@ function viewSignIn() {
   }
   return h('div', { class: 'auth-split' }, signInPitch(), card);
 }
-function viewPending() {
-  return h('div', { class: 'auth-card' },
-    h('p', { class: 'hand', text: 'Request received.' }),
-    h('h1', { text: "You're on the list" }),
-    h('p', { text: "Tyler reviews every request personally, and we'll email you as soon as yours is approved. Then you can choose a plan right here." }),
-    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => loadAccount() }, 'Check again')));
+function freeStart() {
+  const w = freeWs(), url = h('input', { type: 'url', id: 'free-url', value: savedSite() || str(w?.intake?.website) || workDomain(), placeholder: 'youragency.com', autocomplete: 'url' });
+  const notes = h('textarea', { id: 'free-notes', value: str(w?.intake?.brainDump), placeholder: "Who you serve, what you charge, results you're proud of. Messy is fine." });
+  const go = (e) => {
+    e.preventDefault();
+    const v = url.value.trim(), n = notes.value.trim();
+    if (v && !domainOf(v)) { url.focus(); setNotice('That website address does not look right. Try something like youragency.com.', 'error'); return; }
+    if (!v && n.length < 20) { url.focus(); setNotice('Add your website, or a few sentences about your agency.', 'error'); return; }
+    runFree(v, n);
+  };
+  if (w?.brief) return h('div', { class: 'auth-card' }, h('h1', { text: 'We know your agency. Ready for your idea?' }), h('p', { text: str(w.brief.summary) }),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary big', onclick: () => runFree('', '') }, 'Show me my idea')));
+  return h('form', { class: 'auth-card', onsubmit: go, novalidate: true },
+    h('h1', { text: 'See your first idea free' }),
+    h('p', { text: 'We read your website, work out who you serve best, and come up with something useful to send them. Everyone gets one.' }),
+    field('free-url', 'Your website', url),
+    h('details', { open: !!notes.value }, h('summary', { text: "Tell us something your website doesn't say" }), h('label', { for: 'free-notes', class: 'sr', text: 'Anything your website does not say' }), notes),
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary big' }, 'Show me an idea')));
+}
+const waitingNote = () => h('div', { class: 'waiting' }, h('h2', { text: "You're on the list" }),
+  h('p', { text: "Tyler reads every request himself. We'll email you as soon as yours is approved, and you can start right here." }),
+  h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', onclick: () => loadAccount() }, 'Check again')));
+// Everyone who can't use the full app yet lands here.
+function viewFree() {
+  const approved = state.phase === 'plans', idea = freeIdea();
+  if (idea) return viewFirstIdea(idea, approved);
+  if (approved) return h('div', { class: 'stack', style: 'width:100%;max-width:900px;gap:40px;align-items:center' }, state.free?.done_at ? null : freeStart(), viewPlans(true));
+  if (state.free?.done_at) return h('div', { class: 'auth-card' }, waitingNote());
+  return h('div', { class: 'stack', style: 'width:100%;max-width:440px' }, freeStart(), waitingNote());
+}
+const countText = (n) => (n >= 10000 ? '10,000+' : n.toLocaleString('en-US'));
+function viewFirstIdea(x, approved) {
+  const w = freeWs(), m = state.free.matches, focus = str(w?.intake?.focus);
+  const say = str(x.sample).trim();
+  return h('div', { class: 'first' },
+    h('div', { class: 'first-head' }, h('h1', { text: "Here's what we'd send your next client." }),
+      h('p', {}, focus ? ['You look strongest with ', h('b', { text: focus.toLowerCase() === focus ? focus : focus[0].toLowerCase() + focus.slice(1) }), ". So here's something they'd want before you ask for anything."] : "It's something they'd want before you ask for anything.")),
+    h('div', { class: 'first-grid' },
+      h('section', { class: 'idea-card', 'aria-label': 'Your free idea' }, h('p', { class: 'hand', text: 'Made for ' + (w?.intake?.agency || 'you') + '.' }),
+        h('h2', { text: x.name }), h('p', { class: 'what', text: x.deliverable }),
+        say ? [h('p', { class: 'lab', text: 'How the first email could open' }), h('div', { class: 'opens', text: say })] : null,
+        x.why ? h('p', {}, h('b', { text: "Why they'd want it. " }), x.why) : null,
+        x.conversation ? h('p', {}, h('b', { text: 'The conversation it starts. ' }), x.conversation) : null),
+      h('div', { class: 'stack', style: 'gap:28px' },
+        h('section', { class: 'match' },
+          h('h2', { text: m?.total ? countText(m.total) + (m.total === 1 ? ' person fits' : ' people fit') + ' this right now.' : "Next, we find the people who'd want this." }),
+          m?.sample?.length ? h('ul', {}, m.sample.map((t) => h('li', { text: [t.role, t.industry, t.place].filter(Boolean).join(', ') }))) : h('p', { text: 'Up to 25 a week, with everything written for each one.' }),
+          approved ? [h('button', { type: 'button', class: 'gold', onclick: () => startCheckout('app') }, 'Start writing to them, $300 a month'),
+            h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('coaching') }, 'Or run it with a coach, $1,500 a month'),
+            h('p', { class: 'fine', text: 'Month to month. Cancel any time. Plan to keep at it, because a little every day is what works.' })]
+            : [h('p', { class: 'list-h', text: "You're on the list." }), h('p', { class: 'fine', text: "Tyler reads every request himself. We'll email you as soon as yours is approved, and you can start right here." }),
+              h('button', { type: 'button', class: 'ghost', onclick: () => loadAccount() }, 'Check again')]),
+        w?.brief?.summary ? h('section', { class: 'learned' }, h('h2', { text: 'What we learned about you' }), h('p', { text: w.brief.summary })) : null,
+        h('p', { class: 'faint', text: 'This is your one free idea. Your research is saved, so nothing starts over when you join.' }))));
 }
 function viewRejected() {
   return h('div', { class: 'auth-card' }, h('h1', { text: "We're not a fit right now" }),
@@ -671,22 +751,22 @@ function viewPlans(standalone) {
     h('div', { class: 'col', style: 'gap:6px' },
       standalone ? h('p', { class: 'hand', text: "You're approved." }) : null,
       h('h1', { text: 'Choose your plan' }),
-      h('p', { class: 'muted', style: 'font-size:15px', text: 'Payment is handled by Stripe. You can change or cancel your plan any time from Billing.' })),
+      h('p', { class: 'muted', style: 'font-size:15px', text: 'Month to month, cancel any time from Billing. Plan to keep at it, because a little every day is what works. Payment is handled by Stripe.' })),
     h('div', { class: 'plans' }, PLANS.map((pl) => planCard(pl, false))),
     h('p', { class: 'faint', text: 'Interested in the mastermind? It is by invitation. Reply to your welcome email and Tyler will tell you more.' }));
 }
 
 // ---------- the app frame: sidebar on desktop, top bar and tab bar on phones ----------
 function navItems() {
-  const items = [['setup', 'Setup', 'setup'], ['prospects', 'Prospects', 'prospects'], ['tracker', 'Tracker', 'tracker'], ['billing', 'Billing', 'billing']];
+  const items = [['today', 'Today', 'today'], ['prospects', 'Prospects', 'prospects'], ['tracker', 'Results', 'tracker'], ['setup', 'Setup', 'setup'], ['billing', 'Billing', 'billing']];
   if (state.profile?.is_admin) items.push(['admin', 'Admin', 'admin']);
   return items;
 }
 const waitingCount = () => state.prospects.filter((p) => p.status === 'Suggested').length;
 function navLink([v, label, ic]) {
-  const n = v === 'prospects' ? waitingCount() : 0;
+  const n = v === 'prospects' ? waitingCount() : v === 'today' ? todayQueue().filter((x) => !x.done).length : 0;
   return h('a', { href: '#' + v, 'aria-current': state.view === v ? 'page' : null, onclick: (e) => { e.preventDefault(); go(v); } },
-    icon(ic), h('span', { text: label }), n ? h('span', { class: 'count', 'aria-label': n + ' best fits waiting', text: String(n) }) : null);
+    icon(ic), h('span', { text: label }), n ? h('span', { class: 'count', 'aria-label': v === 'today' ? n + ' to send today' : n + ' waiting for a look', text: String(n) }) : null);
 }
 function wsMenu() {
   const w = ws();
@@ -727,7 +807,7 @@ function userMenu(where) {
 }
 function viewShell() {
   const items = navItems();
-  if (!items.some(([v]) => v === state.view)) state.view = 'setup';
+  if (!items.some(([v]) => v === state.view)) state.view = homeView();
   const side = h('aside', { class: 'side', 'aria-label': 'Main' },
     brand(),
     wsMenu(),
@@ -737,8 +817,8 @@ function viewShell() {
       items.filter(([v]) => ['billing', 'admin'].includes(v)).map(navLink)),
     h('div', { class: 'side-foot' }, userMenu('side')));
   const top = h('header', { class: 'topbar' }, brand(), wsMenu(), userMenu('top'));
-  const tabs = h('nav', { class: 'tabbar nav', 'aria-label': 'Sections' }, items.map(navLink));
-  const main = h('main', { class: 'content', id: 'main' }, viewPage());
+  const tabs = h('nav', { class: 'tabbar nav', 'aria-label': 'Sections' }, items.filter(([v]) => v !== 'billing').map(navLink));
+  const main = h('main', { class: 'content' + (state.view === 'today' && ws() && !state.loadingWs ? ' full' : ''), id: 'main' }, viewPage());
   return h('div', { class: 'shell' }, side, h('div', { class: 'frame' }, top, main), tabs, overlays());
 }
 function viewPage() {
@@ -747,6 +827,7 @@ function viewPage() {
   if (state.view === 'billing') return viewBilling();
   if (state.view === 'admin') return viewAdmin();
   if (!w) return viewWelcome();
+  if (state.view === 'today') return viewToday(w);
   if (state.view === 'prospects') return viewProspects(w);
   if (state.view === 'tracker') return viewTracker();
   return viewSetup(w);
@@ -1007,7 +1088,7 @@ function viewSetupIdeas(w) {
 }
 function viewSetupPeople(w) {
   const i = w.intake, a = assetOf(w);
-  const done = () => { saveWs(w, { intake: { ...w.intake, _done: true } }); state.setup = { ...state.setup, step: null, returnTo: null }; };
+  const done = () => { saveWs(w, { intake: { ...w.intake, _done: true, _checked: true } }); state.setup = { ...state.setup, step: null, returnTo: null }; };
   return h('div', { class: 'sheet wizard' },
     h('h1', { class: 'wiz', text: "Now let's find the right people" }),
     h('p', { text: state.people ? 'We search for real decision makers who match, look for a checked work email and their LinkedIn, and rank them by fit. You choose who to write to.'
@@ -1184,9 +1265,13 @@ const TOUCH = {
 const sequenceOf = (p) => (p.sequence?.length ? p.sequence : (p.emails || []).map((e, n) => ({ channel: 'email', day: [0, 3, 10][n] ?? 10, subject: e.subject, body: e.body })));
 const touchName = (seq, n) => { const t = TOUCH[seq[n].channel] || TOUCH.email; const nth = seq.slice(0, n).filter((x) => x.channel === seq[n].channel).length; return t.names[nth] || t.names[t.names.length - 1]; };
 // Dates count from the first touch that was really sent.
+// Spacing runs from the last message that actually went out, so a missed week pushes the rest back
+// instead of stacking three messages on one day.
 function dueDate(seq, n) {
-  const first = seq.filter((t) => t.sentAt).sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt))[0];
-  return first ? new Date(Date.parse(first.sentAt) + (seq[n].day - first.day) * 864e5) : null;
+  const last = seq.filter((t) => t.sentAt).sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))[0], next = seq.findIndex((t) => !t.sentAt);
+  if (!last || next < 0) return null;
+  const due = Date.parse(last.sentAt) + Math.max(0, seq[next].day - last.day) * 864e5;
+  return new Date(n === next ? due : Math.max(due, Date.now()) + (seq[n].day - seq[next].day) * 864e5);
 }
 const FINISHED = ['Replied', 'Call booked', 'Not a fit'];
 function nextTouch(p) {
@@ -1266,6 +1351,127 @@ async function importRows(w, rows) {
 }
 
 // ---------- prospects tab ----------
+// ---------- today: who to write to, one at a time ----------
+const NEW_A_DAY = 3; // new people started a day: 15 a week, steady, instead of all at once
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const homeView = () => { const w = ws(); return w && (w.intake?._done || state.prospects.some((p) => sequenceOf(p).length)) ? 'today' : 'setup'; };
+const fitOrder = (a, b) => (b.fit_score ?? 0) - (a.fit_score ?? 0);
+function todayQueue() {
+  const now = new Date(), done = [], due = [], fresh = [];
+  let started = 0;
+  for (const p of state.prospects) {
+    const seq = sequenceOf(p); if (!seq.length) continue;
+    const sent = seq.some((t) => t.sentAt);
+    seq.forEach((t, n) => { if (t.sentAt && sameDay(t.sentAt, now)) done.push({ p, n, done: true, at: t.sentAt }); });
+    if (seq[0].sentAt && sameDay(seq[0].sentAt, now)) started++;
+    if (FINISHED.includes(p.status) || p.status === 'Suggested') continue;
+    const next = nextTouch(p);
+    // Touches planned for the same day go together.
+    const together = (at) => seq.flatMap((t, n) => (!t.sentAt && t.day === seq[at].day ? [n] : []));
+    if (next?.now) due.push(...together(next.n).map((n) => ({ p, n, due: next.due })));
+    else if (!sent) fresh.push(together(0).map((n) => ({ p, n })));
+  }
+  done.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)); due.sort((a, b) => a.due - b.due); fresh.sort((a, b) => fitOrder(a[0].p, b[0].p));
+  return [...done, ...due, ...fresh.slice(0, Math.max(0, NEW_A_DAY - started)).flat()].map((x) => ({ ...x, key: x.p.id + ':' + x.n }));
+}
+const allSent = () => state.prospects.flatMap((p) => sequenceOf(p).filter((t) => t.sentAt).map((t) => new Date(t.sentAt)));
+const mondayOf = (d) => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
+// Monday to Friday, and how many weeks in a row something went out.
+function rhythm() {
+  const sent = allSent(), monday = mondayOf(new Date());
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((label, n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return { label, on: sent.some((t) => sameDay(t, d)), today: sameDay(d, new Date()) }; });
+  const weeks = new Set(sent.map((t) => mondayOf(t).getTime()));
+  let streak = 0; const w = new Date(monday);
+  if (!weeks.has(w.getTime())) w.setDate(w.getDate() - 7);
+  while (weeks.has(w.getTime())) { streak++; w.setDate(w.getDate() - 7); }
+  return { days, streak };
+}
+function monthStats() {
+  const from = new Date(); from.setDate(1); from.setHours(0, 0, 0, 0);
+  const reached = state.prospects.filter((p) => sequenceOf(p).some((t) => t.sentAt && new Date(t.sentAt) >= from));
+  return { reached: reached.length, replied: reached.filter((p) => ['Replied', 'Call booked'].includes(p.status)).length, booked: reached.filter((p) => p.status === 'Call booked').length };
+}
+const fullName = (p) => {
+  if (!p.contact) return p.company;
+  const rest = str(p.person?.name).trim().split(/\s+/).slice(1).map((x) => (x === x.toUpperCase() ? x[0] + x.slice(1).toLowerCase() : x)).join(' ');
+  return p.contact + (rest ? ' ' + rest : '');
+};
+// Marks one message as sent and says what comes next.
+function markTouch(p, at) {
+  const seq = sequenceOf(p), first = !seq.some((t) => t.sentAt);
+  saveProspect(p, { sequence: seq.map((t, i) => (i === at ? { ...t, sentAt: new Date().toISOString() } : t)) });
+  if (['New', 'Drafted', 'Approved'].includes(p.status)) saveProspect(p, { status: 'Sent' });
+  return { first, after: nextTouch(p) };
+}
+async function sayDifferently(p, at) {
+  const w = ws(), t = sequenceOf(p)[at];
+  const r = await ask('Finding another way to say it.', 'rewrite', promptData(w, { channel: t.channel, subject: t.subject, body: t.body, prospect: prospectData(p), finding: p.finding }));
+  if (!r) return;
+  await saveProspect(p, { sequence: sequenceOf(p).map((x, i) => (i === at ? { ...x, before: { subject: x.subject, body: x.body }, subject: r.subject || x.subject, body: r.body } : x)) });
+  render();
+}
+function viewToday(w) {
+  const q = todayQueue(), left = q.filter((x) => !x.done), r = rhythm(), m = monthStats();
+  const cur = q.find((x) => x.key === state.todayKey) || left[0] || null;
+  const head = h('div', { class: 't-head' },
+    h('h1', { text: left.length ? left.length + ' to send today' : q.length ? "That's everyone for today" : 'Your list starts here' }),
+    q.length ? h('div', { class: 't-bars', 'aria-hidden': 'true' }, q.map((x) => h('span', { class: x.done ? 'on' : '' }))) : null);
+  const list = q.length ? h('ol', { class: 't-list', 'aria-label': 'Today' }, q.map((x, n) => h('li', {}, h('button', { type: 'button', class: x.done ? 'done' : '', 'aria-current': cur && x.key === cur.key ? 'true' : null,
+    onclick: () => { state.todayKey = x.key; render(); if (window.innerWidth < 960) window.scrollTo(0, 0); } },
+    h('span', { class: 'n' }, x.done ? icon('check') : String(n + 1)), h('span', { class: 'w' }, h('b', { text: fullName(x.p) }), h('span', { text: touchName(sequenceOf(x.p), x.n) + (x.done ? ', sent' : '') })))))) : null;
+  const rest = h('div', { class: 't-rest' }, list,
+    h('div', { class: 't-week' }, h('div', { class: 'row between' }, h('h2', { text: 'This week' }), r.streak > 1 ? h('span', { text: r.streak + ' weeks in a row' }) : null),
+      h('ol', { 'aria-label': 'Days you reached out this week' }, r.days.map((d) => h('li', { class: (d.on ? 'on' : '') + (d.today ? ' cur' : '') }, d.label, h('span', { class: 'sr', text: d.on ? ', done' : ', nothing sent' })))),
+      h('p', { text: 'A little every day beats one big push.' })),
+    m.reached ? h('div', { class: 't-month' }, h('h2', { text: 'This month' }),
+      h('dl', {}, [[m.reached, 'contacted'], [m.replied, 'wrote back'], [m.booked, 'calls booked']].map(([n, t]) => h('div', {}, h('dd', { text: String(n) }), h('dt', { text: t }))))) : null);
+  return h('div', { class: 'today' }, head, h('div', { class: 't-detail' }, cur ? todayItem(cur) : q.length ? todayDone(w) : todayEmpty(w)), rest);
+}
+function todayEmpty(w) {
+  const waiting = waitingCount(), unwritten = state.prospects.filter((p) => p.status === 'New').length, ready = !!assetOf(w);
+  const [text, label, fn] = !ready ? ['Set up your company and pick an idea. Then this is where you find out who to write to each day.', 'Go to Setup', () => { state.setup = null; go('setup'); }]
+    : waiting ? ['You have ' + waiting + (waiting === 1 ? ' person' : ' people') + ' worth a look. Pick one, and their messages land here.', 'See who we found', () => go('prospects')]
+    : unwritten ? ['You have ' + unwritten + ' saved ' + (unwritten === 1 ? 'prospect' : 'prospects') + ' to write to. Open one, and we write the whole sequence.', 'Go to prospects', () => go('prospects')]
+    : ['Find a few people who fit. We write to each one, and this list tells you who is next every day.', 'Find my prospects', () => { go('prospects'); findBestFits(); }];
+  return h('div', { class: 't-empty' }, clerk(true), h('h2', { text: "Let's fill your list" }), h('p', { text }), h('button', { type: 'button', class: 'primary big', onclick: fn }, label));
+}
+// How many people are lined up for tomorrow and after, so the list never runs dry unnoticed.
+const linedUp = () => state.prospects.filter((p) => p.status !== 'Suggested' && !FINISHED.includes(p.status) && sequenceOf(p).some((t) => !t.sentAt)).length;
+function todayDone(w) {
+  const up = linedUp(), next = state.prospects.map(nextTouch).filter((x) => x && !x.now).sort((a, b) => a.due - b.due)[0];
+  const low = up < 5;
+  return h('div', { class: 't-empty' }, clerk(true), h('h2', { text: low ? 'Keep it steady' : 'Go do the work you love' }),
+    h('p', { text: (next ? 'Your next message is due ' + fmtDate(next.due) + '. ' : '') + (low ? (up ? 'Only ' + up + (up === 1 ? ' person is' : ' people are') + ' still lined up' : 'Nobody else is lined up') + ', so add a few more now and tomorrow takes care of itself.' : up + ' people are lined up, and we will have the next ones ready for you.') }),
+    low ? h('button', { type: 'button', class: 'primary big', onclick: () => { go('prospects'); if (!waitingCount() && assetOf(w)) findBestFits(); } }, waitingCount() ? 'See who we found' : 'Find more prospects') : null);
+}
+function todayItem(x) {
+  const { p, n } = x, seq = sequenceOf(p), t = seq[n], f = p.finding || {}, link = profileUrl(p.linkedin), name = p.contact || p.company;
+  const sentOnes = seq.map((s1, i) => ({ s1, i })).filter((o) => o.s1.sentAt);
+  const soFar = sentOnes.length ? sentOnes.slice(-3).map((o) => touchName(seq, o.i) + ', ' + fmtDate(o.s1.sentAt)).join('. ') + '.' : 'Nothing sent to ' + name + ' yet.';
+  const mark = (at) => {
+    markTouch(p, at); state.todayKey = null;
+    render(); window.scrollTo(0, 0);
+  };
+  const saveSeq = (at, fields) => saveProspect(p, { sequence: sequenceOf(p).map((o, i) => (i === at ? { ...o, ...fields } : o)) });
+  const nowAt = seq.findIndex((o) => !o.sentAt);
+  return h('div', { class: 't-item' },
+    h('header', { class: 't-who' }, h('div', {}, h('h2', { text: fullName(p) }), h('p', { text: [p.role, p.contact ? p.company : ''].filter(Boolean).join(', ') || domainOf(p.url) })),
+      h('div', { class: 'row' }, link ? outLink(link, 'LinkedIn', 'linkedin') : null, /^https?:\/\//.test(str(p.url)) ? outLink(p.url, 'Website', 'external') : null,
+        h('button', { type: 'button', class: 'small', onclick: () => { go('prospects'); openProspect(p.id); } }, 'Open their file'),
+        sentOnes.length ? h('button', { type: 'button', class: 'small', onclick: () => { saveProspect(p, { status: 'Replied' }); state.todayKey = null; setNotice('Great news. The rest of ' + name + "'s messages are off your list.", 'success'); render(); } }, 'They replied') : null)),
+    h('div', { class: 't-cols' },
+      h('section', { class: 't-why' }, h('h3', { text: 'Why this will land' }),
+        h('div', { class: 'clipping' }, f.evidence ? [h('p', { class: 'src', text: 'Their words, from their site' }), h('p', { class: 'q', text: '"' + str(f.evidence).replace(/^["\u201c]|["\u201d]$/g, '') + '"' })] : null, h('p', { text: f.headline || '' })),
+        f.checked === false ? h('p', { class: 'nudge', text: "We couldn't match that quote word for word. Check it before you send." }) : null,
+        f.gift ? [h('h3', { text: 'What you made for them' }), h('p', { text: f.gift })] : null,
+        h('h3', { text: 'So far' }), h('p', { class: 'muted', style: 'font-size:16px', text: soFar })),
+      h('section', { class: 't-write' }, h('h3', { text: touchName(seq, n) + (t.day ? ', day ' + t.day : '') }),
+        touchEditor(p, t, n, { base: 't-' + p.id, saveSeq, mark, today: true }))),
+    h('section', { class: 't-line' }, h('h3', { text: 'Everything lined up for ' + name }),
+      h('ol', {}, seq.map((o, i) => { const due = dueDate(seq, i); return h('li', { class: o.sentAt ? 'sent' : i === nowAt ? 'now' : '' }, h('b', { text: o.sentAt ? 'Sent' : i === nowAt ? 'Now' : due ? fmtDate(due) : 'Day ' + o.day }), h('span', { text: touchName(seq, i) })); })),
+      h('p', { class: 'muted', text: 'If they reply, the rest stops.' })));
+}
+
 const FILTERS = [['all', 'All'], ['due', 'Due today'], ['New', 'To write'], ['Drafted', 'Ready to send'], ['Approved', 'Approved'], ['Sent', 'Sent'], ['Replied', 'Replied'], ['Call booked', 'Calls booked'], ['Not a fit', 'Not a fit']];
 const fmtDate = (d) => { try { return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return ''; } };
 function openAdd(mode) { state.sheet = 'add'; state.addMode = mode || 'one'; state.csv = null; state.focusDrawer = true; render(); }
@@ -1506,11 +1712,8 @@ function prospectDrawer(p, a) {
     const next = seq.findIndex((t) => !t.sentAt), n = state.touch ?? (next < 0 ? -1 : next), base = p.id;
     const saveSeq = (at, fields) => saveProspect(p, { sequence: seq.map((t, i) => (i === at ? { ...t, ...fields } : t)) });
     const mark = (at) => {
-      const first = !seq.some((t) => t.sentAt);
-      saveSeq(at, { sentAt: new Date().toISOString() });
-      if (['New', 'Drafted', 'Approved'].includes(p.status)) saveProspect(p, { status: 'Sent' });
+      const { first, after } = markTouch(p, at);
       state.touch = null;
-      const after = nextTouch(p);
       setNotice(after ? (first ? "You're off. " : 'Nice. ') + after.name + (after.now ? ' is next, whenever you are ready.' : ' is next, on ' + fmtDate(after.due) + '.') : "That's the whole sequence sent.", 'success');
       render();
     };
@@ -1525,7 +1728,7 @@ function prospectDrawer(p, a) {
       listEl.appendChild(li);
     });
     body.appendChild(h('section', { class: 'drawer-section' }, h('h3', { text: 'Their outreach' }),
-      h('p', { class: 'muted', text: 'Send each one yourself, then mark it done. If they reply, change the status and the rest stops being due.' }), listEl,
+      h('p', { class: 'muted', text: 'Send each one yourself, then press "I sent it." If they reply, change the status and the rest stops being due.' }), listEl,
       h('p', { class: 'faint', text: 'Cold email rules in most places ask for a postal address and a simple way to opt out. Add both to your Gmail signature.' + (p.person ? ' Contact details here are for your own outreach, not for sharing or resale.' : '') })));
 
     const ab = h('section', { class: 'drawer-section' }, h('h3', { text: a.name }),
@@ -1565,11 +1768,11 @@ function prospectDrawer(p, a) {
 }
 
 // The open message in the sequence, with the right way to send it.
-function touchEditor(p, t, i, { base, saveSeq, mark }) {
+function touchEditor(p, t, i, { base, saveSeq, mark, today }) {
   const mail = t.channel === 'email', call = t.channel === 'call', note = t.channel === 'linkedin_note';
   const sid = 'es-' + base + '-' + i, bid = 'eb-' + base + '-' + i;
   const sI = mail ? h('input', { type: 'text', id: sid, value: t.subject }) : null;
-  const bI = h('textarea', { id: bid, value: t.body, style: 'min-height:' + (mail ? 230 : 120) + 'px' });
+  const bI = h('textarea', { id: bid, value: t.body, style: 'min-height:' + (mail ? 230 : today ? 200 : 120) + 'px' });
   const left = note ? h('p', { class: 'faint', 'aria-live': 'polite' }) : null;
   const count = () => { if (left) { const n = [...bI.value].length; left.textContent = n + ' of 200 characters' + (n > 200 ? '. LinkedIn may cut this off on a free account.' : ''); left.classList.toggle('over', n > 200); } };
   count(); bI.addEventListener('input', count);
@@ -1577,15 +1780,20 @@ function touchEditor(p, t, i, { base, saveSeq, mark }) {
   bI.addEventListener('change', persist); sI?.addEventListener('change', persist);
   const link = profileUrl(p.linkedin);
   const find = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent([p.person?.name || p.contact, p.company].filter(Boolean).join(' '));
+  // Once the message is open somewhere, the next thing to do is say it went out.
+  const markBtn = h('button', { type: 'button', class: call && today ? 'primary' : '', onclick: () => mark(i) }, icon('check'), call ? 'I called' : 'I sent it');
+  const opened = (b) => { b.classList.remove('primary'); markBtn.classList.add('primary'); };
   return h('div', { class: 'tbody' },
     mail ? field(sid, 'Subject', sI) : null, field(bid, mail ? 'Body' : call ? 'What to say' : 'Message', bI), left,
     mail && !isEmail(p.email) ? h('p', { class: 'faint', text: 'Add their email under Contact and Gmail fills in the To line.' }) : null,
     h('div', { class: 'row' },
-      mail ? h('button', { type: 'button', class: 'primary', title: 'Opens a new Gmail message. If you close it without sending, Gmail keeps it as a draft.', onclick: () => window.open(gmailLink(p.email, sI.value, bI.value), '_blank', 'noopener') }, icon('mail'), 'Open in Gmail') : null,
-      !mail && !call ? h('button', { type: 'button', class: 'primary', onclick: (ev) => { copyText(bI.value, ev.currentTarget); window.open(link || find, '_blank', 'noopener'); } }, icon('linkedin'), link ? 'Copy and open their LinkedIn' : 'Copy and find them on LinkedIn') : null,
+      mail ? h('button', { type: 'button', class: 'primary', title: 'Opens a new Gmail message. If you close it without sending, Gmail keeps it as a draft.', onclick: (ev) => { window.open(gmailLink(p.email, sI.value, bI.value), '_blank', 'noopener'); opened(ev.currentTarget); } }, icon('mail'), 'Open in Gmail') : null,
+      !mail && !call ? h('button', { type: 'button', class: 'primary', onclick: (ev) => { copyText(bI.value, ev.currentTarget); window.open(link || find, '_blank', 'noopener'); opened(ev.currentTarget); } }, icon('linkedin'), link ? 'Copy and open their LinkedIn' : 'Copy and find them on LinkedIn') : null,
       mail || call ? h('button', { type: 'button', onclick: (ev) => copyText(mail ? 'Subject: ' + sI.value + '\n\n' + bI.value : bI.value, ev.currentTarget) }, icon('copy'), 'Copy') : null,
       t.sentAt ? h('button', { type: 'button', class: 'quiet', onclick: () => { saveSeq(i, { sentAt: null }); render(); } }, 'Undo done')
-        : h('button', { type: 'button', onclick: () => mark(i) }, icon('check'), call ? 'Mark as called' : 'Mark as sent')));
+        : markBtn,
+      t.sentAt ? null : h('button', { type: 'button', class: 'quiet', onclick: async () => { persist(); await sayDifferently(p, i); } }, 'Say it differently'),
+      t.before && !t.sentAt ? h('button', { type: 'button', class: 'quiet', onclick: () => { saveSeq(i, { ...t.before, before: null }); render(); } }, 'Go back to the first version') : null));
 }
 
 // ---------- tracker ----------
@@ -1595,7 +1803,7 @@ function viewTracker() {
   const sent = count(['Sent', 'Replied', 'Call booked']), replies = count(['Replied', 'Call booked']), calls = count(['Call booked']);
   const tile = (n, label) => h('div', { class: 'tile' }, h('b', { text: String(n) }), h('span', { text: label }));
   const out = h('div', { class: 'stack' },
-    pageHead('Tracker', sent ? replies + ' of ' + sent + ' sent prospects have replied (' + Math.round(replies / sent * 100) + '%).' : 'Mark a message as sent on a prospect, and the numbers start here.'),
+    pageHead('Results', sent ? replies + ' of the ' + sent + ' people you contacted wrote back (' + Math.round(replies / sent * 100) + '%).' : 'Send your first message, and the numbers start here.'),
     h('div', { class: 'tiles' }, tile(ps.length, 'Prospects'), tile(sent, 'Sent'), tile(replies, 'Replied'), tile(calls, 'Calls booked')));
   if (!ps.length) {
     out.appendChild(h('div', { class: 'sheet' }, h('div', { class: 'empty' }, clerk(true), h('h2', { text: 'Nothing to track yet' }),
@@ -1687,11 +1895,13 @@ function viewAdmin() {
 // ---------- start ----------
 function viewFromHash() {
   const v = location.hash.replace('#', '');
-  return ['setup', 'prospects', 'tracker', 'billing', 'admin'].includes(v) ? v : 'setup';
+  return ['today', 'setup', 'prospects', 'tracker', 'billing', 'admin'].includes(v) ? v : '';
 }
-window.addEventListener('hashchange', () => { const v = viewFromHash(); if (v !== state.view) { state.view = v; render(); } });
+window.addEventListener('hashchange', () => { const v = viewFromHash(); if (v && v !== state.view) { state.view = v; render(); } });
 
 async function boot() {
+  const site = new URLSearchParams(location.search).get('site');
+  if (site) { keepSite(site.trim().slice(0, 300)); history.replaceState(null, '', location.pathname + location.hash); }
   state.view = viewFromHash();
   if (!CFG.supabaseUrl || !CFG.supabaseKey) { state.phase = 'unconfigured'; render(); return; }
   sb = createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } });

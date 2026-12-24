@@ -73,8 +73,9 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
   }
   if (task === 'plays') {
     const seen = list(d.seen).slice(0, 12).map((t) => s(t, 120)).filter(Boolean);
+    const one = d.count === 1; // the free first idea
     return { json: true, prompt:
-      'You are the sharpest new-business strategist a marketing agency could hire. Invent three "value first" ideas: something genuinely useful the agency can make for one prospect at a time and send before asking for anything, so that a sales conversation starts naturally.\n\n' +
+      'You are the sharpest new-business strategist a marketing agency could hire. ' + (one ? 'Invent the one "value first" idea most likely to start conversations: something genuinely useful the agency can make' : 'Invent three "value first" ideas: something genuinely useful the agency can make') + ' for one prospect at a time and send before asking for anything, so that a sales conversation starts naturally.\n\n' +
       agencyBlock(d.intake) + briefBlock(d.brief) +
       (s(d.intake?.focus).trim() ? tag('customer_type_to_focus_on', s(d.intake.focus, 300)) : '') +
       (s(d.steer).trim() ? tag('direction_from_the_owner', s(d.steer, 1500)) : '') +
@@ -86,13 +87,13 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
       '- be makeable for one prospect in minutes using only public information: the prospect\'s own website, basic facts about the company and contact, and web search. Never rely on private data, logins, paid SEO or ad tools, or on contacting them first.\n' +
       '- expose a problem the agency is paid to fix, without handing over the whole fix.\n' +
       '- fit on one page.\n' +
-      'Make the three genuinely different in kind, for example a comparison with their peers, a ready-to-use draft, a view through their buyer\'s eyes, a short plan for a moment coming up in their year, or a costly gap shown with their own words. Put the one most likely to start conversations first.' +
+      (one ? 'Think through several different kinds first, for example a comparison with their peers, a view through their buyer\'s eyes, a short plan for a moment coming up in their year, or a costly gap shown with their own words. Return only the strongest.' : 'Make the three genuinely different in kind, for example a comparison with their peers, a ready-to-use draft, a view through their buyer\'s eyes, a short plan for a moment coming up in their year, or a costly gap shown with their own words. Put the one most likely to start conversations first.') +
       (s(d.steer).trim() ? ' Follow the owner\'s direction. If it describes their own idea, make the first idea a sharpened version of it.' : '') +
       (seen.length ? ' Do not repeat or lightly reword anything already suggested.' : '') + '\n\n' +
       'For each idea:\n- name: what you would call it in an email, under 7 words, plain.\n- deliverable: what the prospect receives, one or two sentences.\n- problem: the customer problem it speaks to, one sentence.\n- why: why this customer would want it and open the next email, one or two sentences addressed to the agency.\n' +
       '- lookFor: three specific things to find on a prospect\'s site or in search.\n- openingAngle: one sentence on how the first email opens.\n- sample: an example first two sentences of that email, with square brackets where a prospect\'s details go.\n- conversation: the sales conversation it opens and which offer it leads to, one sentence.\n- question: the low-pressure question the first email ends on.\n- outline: three or four section headings for the finished one-pager.\n\n' +
       'Never invent facts, numbers or results about the agency or its market.\n' + STYLE +
-      '\nReply with only a JSON array of three objects in this shape:\n' +
+      '\nReply with only a JSON array of ' + (one ? 'one object' : 'three objects') + ' in this shape:\n' +
       '[{"name":"","deliverable":"","problem":"","why":"","lookFor":["","",""],"openingAngle":"","sample":"","conversation":"","question":"","outline":["","",""]}]' };
   }
   if (task === 'target') {
@@ -179,6 +180,19 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
       '\nReply with only a JSON object in this shape:\n' +
       '{"enough":true,"missing":"","finding":{"headline":"one sentence","evidence":"exact words from the material","whyItMatters":"one sentence"},"gift":"","signal":{"text":"","url":""},"email1":{"subject":"","body":""},"note":"","dm1":"","email2":{"subject":"","body":""},"call":"","dm2":"","email3":{"subject":"","body":""}}' };
   }
+  if (task === 'rewrite') {
+    const limits: Record<string, string> = { email: 'under 100 words, with a subject of two to six words', linkedin_note: 'under 180 characters including spaces, no link, no pitch', linkedin_dm: 'under 60 words', call: 'what to say in the first 20 seconds, written to be spoken' };
+    const f = d.finding ?? {}, ch = s(d.channel, 20);
+    return { json: true, prompt:
+      'You are a senior BDR for a marketing agency. Say this one message a different way.\n\n' + agencyBlock(d.intake) + assetBlock(d.asset) +
+      tag('voice_samples', s(d.intake?.voice, 6000) || '(none given)') + prospectBlocks({ ...d.prospect, material: s(d.prospect?.material, 6000) }) +
+      tag('what_we_found', `${s(f.headline, 500)}\nTheir words: ${s(f.evidence, 500)}\nWhy it matters: ${s(f.whyItMatters, 500)}`) +
+      tag('current_message', (d.subject ? `Subject: ${s(d.subject, 200)}\n` : '') + s(d.body, 3000)) +
+      (s(d.how).trim() ? tag('what_the_sender_wants_changed', s(d.how, 500)) : '') +
+      `\nThis is a ${ch.replace(/_/g, ' ')} message, ${limits[ch] ?? limits.email}. Keep the same purpose and the same facts, but open differently and change the rhythm so it does not read like an edit of the first. ` +
+      'Do not add any fact, number, result or compliment that is not above. Do not mention looking at their LinkedIn profile. Never write "just bumping this", "circling back" or "I hope this finds you well".\n' + STYLE +
+      '\nReply with only a JSON object in this shape:\n{"subject":"","body":""}' };
+  }
   if (task === 'asset') {
     const a = leadWith(d.asset);
     const f = d.finding ?? {};
@@ -248,6 +262,10 @@ export function shape(task: string, r: Any): Any {
   }
   if (task === 'score') {
     return list(Array.isArray(r) ? r : r.people).map((x) => ({ n: Math.round(Number(x?.n)) || 0, fitScore: Math.max(0, Math.min(100, Math.round(Number(x?.fitScore) || 0))), why: s(x?.why, 400).trim() }));
+  }
+  if (task === 'rewrite') {
+    const body = s(r.body, 3000).trim();
+    return body ? { subject: s(r.subject, 200).trim(), body } : null;
   }
   if (task === 'polish') {
     const answer = s(r.answer, 700).trim(), missing = s(r.missing, 300).trim();

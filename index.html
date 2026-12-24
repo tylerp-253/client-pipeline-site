@@ -4,1296 +4,393 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Client Pipeline: build a client pipeline that doesn't wait on referrals</title>
-<meta name="description" content="For marketing agencies. Enter your website. Client Pipeline learns what you do, comes up with something your customers would want, finds the right people, and writes each one their own outreach.">
+<meta name="theme-color" content="#EBCF86">
+<title>Client Pipeline: stop waiting on referrals</title>
+<meta name="description" content="For marketing agencies. Client Pipeline finds people worth talking to, makes something useful for each one, and writes the messages that start the conversation. See your first idea free.">
+<meta property="og:title" content="Stop waiting on referrals.">
+<meta property="og:description" content="Client Pipeline finds people worth talking to, makes something useful for each one, and writes the messages that start the conversation.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..800&family=Kalam&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,600..900&family=Kalam&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* Fallback metrics so the hero does not jump when the web fonts arrive */
-@font-face{font-family:"Archivo Fallback";src:local("Arial");size-adjust:104%;ascent-override:88%;descent-override:21%;line-gap-override:0%}
-@font-face{font-family:"Public Sans Fallback";src:local("Arial");size-adjust:101%;ascent-override:94%;descent-override:22%;line-gap-override:0%}
-
-/* One committed light look. Every color is set from these tokens. */
+@font-face{font-family:"Archivo Fallback";src:local("Arial Black"),local("Arial");size-adjust:96%;ascent-override:88%;descent-override:21%}
 :root{
-  color-scheme:light;
-  --paper:#F4F6F0;      /* ledger paper, page ground */
-  --ink:#10261D;        /* file ink */
-  --green:#0E6A48;      /* pipeline green, buttons and links */
-  --green-dark:#0A5238;
-  --manila:#E6D7A6;     /* hero folder only */
-  --manila-edge:#CDBB83;
-  --manila-shade:#DCCB92;
-  --desk:#0F2219;       /* product proof band */
-  --desk-text:#E9F0EA;
-  --desk-muted:#A9BDB1;
-  --desk-rule:#2C4237;
-  --band:#E6EEE7;       /* the only tinted band */
-  --muted:#4A5C53;
-  --rule:#CBD5CD;
-  --sheet:#FFFFFF;
-  --graphite:#3D4A44;
-  --win-bar:#EEF2EC;
-  --field:#F7F9F5;
-  --shadow-paper:5px 5px 0 rgba(16,38,29,.12);
-  --shadow-paper-strong:7px 7px 0 rgba(16,38,29,.18);
-  --shadow-window:0 24px 48px -28px rgba(0,0,0,.55);
-  --display:"Archivo","Archivo Fallback",Arial,sans-serif;
-  --text:"Public Sans","Public Sans Fallback",Arial,sans-serif;
-  --hand:"Kalam","Comic Sans MS",cursive;
-  --gutter:20px;
-  --max:1184px;
+  --ink:#10261D;--folder:#EBCF86;--folder-dark:#D9B95F;--deep:#123A2B;--green:#0E6A48;--green-dark:#0A5238;
+  --mist:#F3F5F0;--rule:#C7D1C9;--muted:#55675E;--pale:#D5E2DA;--pencil:#B3261E;--mark:#FFE066;
+  --display:"Archivo","Archivo Fallback",Arial,sans-serif;--text:"Public Sans",Arial,sans-serif;--hand:"Kalam","Comic Sans MS",cursive;
+  --pad:clamp(20px,5.5vw,80px);
 }
-
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-body{
-  margin:0;
-  background-color:var(--paper);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .06 0 0 0 0 .15 0 0 0 0 .11 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.035'/%3E%3C/svg%3E");
-  color:var(--ink);
-  font-family:var(--text);
-  font-size:17px;
-  line-height:1.6;
-  overflow-x:clip;
-}
-img,svg{display:block;max-width:100%}
-p{margin:0}
-h1,h2,h3{margin:0;font-family:var(--display);color:var(--ink);text-wrap:balance}
-ul,ol,dl,dd{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font-family:var(--text);font-size:18px;line-height:1.55;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
 ul,ol{list-style:none}
-a{color:var(--green);text-underline-offset:.18em}
-.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.wrap{width:100%;max-width:calc(var(--max) + 2 * var(--gutter));margin:0 auto;padding:0 var(--gutter)}
+a{color:var(--green);text-underline-offset:3px}a:hover{color:var(--green-dark)}
+button,input{font:inherit;color:inherit}
+img,svg{display:block;max-width:100%}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+.deep :focus-visible{outline-color:var(--folder)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{max-width:1280px;margin:0 auto}
+section{padding:clamp(72px,9vw,128px) var(--pad)}
+h2.big{font-family:var(--display);font-stretch:104%;font-weight:800;font-size:clamp(38px,5vw,68px);line-height:.98;letter-spacing:-.03em;text-wrap:balance}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:40px 72px}
+.muted{color:var(--muted)}.small{font-size:15px}
+.hl{background:var(--mark);box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 4px}
+.hand{font-family:var(--hand);line-height:1.2}
+.stack{display:flex;flex-direction:column;gap:16px}
 
-:focus-visible{outline:3px solid var(--green);outline-offset:3px;border-radius:3px}
+.cta{display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;min-height:60px;padding:0 28px;border-radius:8px;background:var(--green);color:#fff;font-weight:700;font-size:18px;text-decoration:none;transition:background .15s}
+.cta:hover{background:var(--green-dark);color:#fff}
+.cta.dark{background:var(--ink)}.cta.dark:hover{background:#1D3B2F}
 
-/* Type */
-h1{font-size:40px;font-stretch:84%;font-weight:800;line-height:.98;letter-spacing:-.015em}
-h2{font-size:32px;font-stretch:100%;font-weight:800;line-height:1.04;letter-spacing:-.01em}
-h3{font-size:21px;font-weight:700;line-height:1.2}
-.lede{font-size:19px;line-height:1.5}
-.fine{font-size:15px;line-height:1.5;color:var(--muted)}
-.eyebrow{font-family:var(--display);font-stretch:75%;font-weight:600;font-size:16px;line-height:1.3;letter-spacing:.01em;color:var(--ink);margin-bottom:12px}
-.flabel{font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;line-height:1.3;letter-spacing:.01em;color:var(--muted)}
-.tag{display:inline-block;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;line-height:1.2;letter-spacing:.01em;color:var(--ink);border:1px solid var(--ink);border-radius:3px;padding:3px 7px 2px}
-.ph{color:var(--muted)}
+/* hero */
+.hero{background:var(--folder);padding-top:0;padding-bottom:0}
+.top{display:flex;align-items:center;gap:24px;padding:22px 0}
+.brand{font-family:var(--display);font-stretch:112%;font-weight:800;font-size:21px;letter-spacing:-.01em}
+.top nav{margin-left:auto;display:flex;align-items:center;gap:8px 28px;font-weight:600;font-size:16px}
+.top nav a{color:var(--ink);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.top nav a:hover{text-decoration:underline}
+h1{margin:clamp(24px,3vw,36px) 0 0 -.04em;font-family:var(--display);font-stretch:108%;font-weight:800;font-size:clamp(50px,13vw,190px);line-height:.88;letter-spacing:-.045em}
+.hero-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 80px;align-items:end;margin-top:clamp(24px,3vw,44px)}
+.hero-row>p{font-size:clamp(19px,1.6vw,22px);line-height:1.42;max-width:25em}
+.site label{display:block;font-weight:700;font-size:17px;margin-bottom:8px}
+.site .bar{display:flex;flex-wrap:wrap;gap:8px;background:#fff;padding:8px;border-radius:12px;border:2px solid var(--ink)}
+.site input{flex:1 1 200px;min-width:0;min-height:60px;border:0;padding:0 16px;font-size:20px;background:transparent;border-radius:6px}
+.site input::placeholder{color:#66776E}
+.site .cta{flex:1 0 auto}
+.site .fine{margin-top:10px;font-size:15px}
 
-/* Buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:6px;background:var(--green);color:#FFFFFF;font-family:var(--text);font-weight:600;font-size:17px;line-height:1.2;text-decoration:none;text-align:center}
-.btn:hover{background:var(--green-dark)}
-.btn-lg{min-height:52px;width:100%;font-size:18px}
-.btn-outline{background:transparent;color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
-.btn-outline:hover{background:var(--sheet);color:var(--green-dark)}
-.btn-quiet{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:600}
-.btn-quiet:hover{background:var(--sheet)}
-.btn-sm{min-height:44px;padding:0 18px;font-size:16px}
+/* the folder */
+.file{margin-top:clamp(48px,5vw,72px)}
+.tabs{display:flex;gap:4px;padding:0 clamp(0px,2vw,28px);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;border:0;cursor:pointer;min-height:52px;padding:0 24px;border-radius:12px 12px 0 0;background:var(--folder-dark);font-weight:700;font-size:16px;white-space:nowrap}
+.tabs button:hover{background:#D0AE50}
+.tabs button[aria-selected="true"]{background:var(--deep);color:#fff}
+.tabs button:focus-visible{outline-offset:-5px}
+.tabs button[aria-selected="true"]:focus-visible{outline-color:var(--folder)}
+.folder{background:var(--deep);padding:clamp(10px,1.6vw,22px) clamp(10px,1.6vw,22px) 0;border-radius:16px 16px 0 0}
+.page{background:#fff;border-radius:8px 8px 0 0;min-height:520px;padding:clamp(22px,3.4vw,48px)}
+.page h2,.page h3{font-family:var(--display);font-weight:800;letter-spacing:-.02em;line-height:1.08;font-size:clamp(27px,2.7vw,36px);text-wrap:balance}
+.page .two{gap:32px 64px;align-items:start}
+.clip{background:var(--mist);border-radius:6px;padding:24px}
+.circled{position:relative;display:inline-block;padding:8px 6px;font-weight:700;font-size:clamp(21px,2vw,25px);line-height:1.2}
+.circled svg{position:absolute;left:-10px;top:-8px;width:calc(100% + 20px);height:calc(100% + 16px);overflow:visible;max-width:none}
+.circled path{fill:none;stroke:var(--pencil);stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.mail{font-size:19px}
+.mail .hd{padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--rule);font-size:16px}
+.mail .bd p+p{margin-top:14px}
+.mail .nx{margin-top:22px;padding-top:14px;border-top:1px solid var(--rule);font-size:16px;color:var(--muted)}
+.opt{border:1px solid var(--rule);border-radius:8px;padding:16px 18px}
+.opt.on{border:2px solid var(--green);background:#E3F0E8}
+.note{background:var(--folder);border-radius:4px;padding:32px;transform:rotate(-1deg)}
+.note h2{font-size:clamp(32px,3.2vw,42px)}
+.who li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;padding:16px 0;border-top:1px solid var(--rule)}
+.who .a{flex:1 1 240px}.who .b{flex:2 1 280px;font-size:16px}.who .n{font-family:var(--display);font-weight:800;font-size:26px;min-width:48px;text-align:right}
+.due li{display:grid;grid-template-columns:32px 1fr;gap:12px;padding:14px 16px;border-radius:8px}
+.due li.now{background:var(--folder)}.due li.done{color:var(--muted)}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.days li{background:var(--mist);border-radius:6px;padding:14px 8px;text-align:center;font-weight:700;font-size:16px}
+.days li.on{background:var(--green);color:#fff}
 
-/* ===== 0. Nav ===== */
-.nav{padding:12px 0}
-.nav-in{display:flex;align-items:center;gap:12px;min-height:24px}
-.brand{font-family:var(--display);font-weight:800;font-stretch:112%;font-size:19px;letter-spacing:-.01em;line-height:1}
-.nav-signin{margin-left:auto;color:var(--ink);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;padding:0 4px}
-.nav-btn{display:none}
+/* the rollercoaster */
+.ride{position:relative;margin-top:56px}
+.ride svg{width:100%;height:clamp(200px,30vw,400px);overflow:visible}
+.ride path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.ride .tag{position:absolute;font-size:clamp(20px,2.2vw,28px);white-space:nowrap}
+.t-wait{left:19%;top:0;color:var(--pencil)}.t-show{right:0;top:-10%;color:var(--green)}
+.beats{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 32px;margin-top:24px}
+.beats li{border-top:2px solid var(--ink);padding-top:12px;font-size:17px;line-height:1.4}
+.beats b{display:block;font-size:19px}
 
-/* ===== 1. Hero ===== */
-.hero{padding:16px 0 72px;overflow-x:clip}
-.hero-copy .eyebrow{margin-bottom:12px}
-.hero h1{margin-bottom:16px}
-.hero .lede{margin-bottom:20px;max-width:34em}
-.hero .btn-lg{margin-bottom:10px}
-.hero-copy .fine{margin-bottom:24px}
+/* template vs real */
+.letter{border-radius:6px;padding:clamp(22px,2.6vw,34px);display:flex;flex-direction:column;gap:16px}
+.letter.bad{background:var(--mist);color:#3B4A43}.letter.good{border:2px solid var(--ink)}
+.letter s{text-decoration-color:var(--pencil);text-decoration-thickness:3px}
+.cap{font-weight:700;font-size:20px;margin-bottom:14px}
 
-/* The prospect file */
-.folder{margin:0;position:relative}
-.folder-tab{position:relative;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 26px 0 16px;background:var(--manila);clip-path:polygon(0 100%,0 18%,5% 0,92% 0,100% 100%);margin-bottom:-1px}
-.folder-tab .flabel{color:var(--ink);font-size:14px;white-space:nowrap}
-.folder-body{position:relative;display:flex;flex-direction:column;background:var(--manila);border:1px solid var(--manila-edge);border-radius:0 2px 2px 2px;box-shadow:var(--shadow-paper);padding:12px 10px 18px}
-.sheet{background:var(--sheet);border:1px solid var(--rule);border-radius:2px;box-shadow:var(--shadow-paper)}
-.clip{position:relative;z-index:3;order:2;margin-top:8px;padding:12px 14px 14px}
-.clip .label-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:8px}
-.clip-h{position:relative;text-wrap:balance;font-family:var(--text);font-weight:600;font-size:21px;line-height:1.25;color:var(--ink);margin-bottom:4px}
-.clip-sub{font-size:15px;line-height:1.45;color:var(--muted)}
-.stack{position:relative;z-index:2;order:1;padding-bottom:50px}
-.email{position:relative;z-index:3;padding:14px 16px 16px;font-size:16px;line-height:1.55}
-.behind{position:absolute;left:0;right:0;height:60px;bottom:0;z-index:1;display:flex;align-items:flex-end;padding:0 14px 5px;box-shadow:none}
-.behind.b1{bottom:25px;left:4px;right:-4px;z-index:2}
-.behind.b2{bottom:0;left:8px;right:-8px}
-.behind .flabel{font-size:13px;color:var(--muted)}
-.email-head{display:flex;gap:8px;align-items:center;margin-bottom:10px}
-.hdrs{border-bottom:1px dashed var(--rule);padding-bottom:10px;margin-bottom:12px}
-.hdrs div{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:baseline}
-.hdrs dt{font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;color:var(--muted)}
-.hdrs dd{font-size:15px;line-height:1.45}
-.email-body>*+p{margin-top:12px}
-.folder figcaption{margin-top:14px;font-size:15px;line-height:1.45;color:var(--muted)}
+.deep{background:var(--deep);color:#fff}
+.deep .sub{color:var(--pale)}
+.sum{font-family:var(--display);font-stretch:108%;font-weight:800;font-size:clamp(80px,11vw,152px);line-height:.9;letter-spacing:-.04em;color:var(--folder);font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--folder);width:100%;height:36px;margin:4px 0 0;cursor:pointer}
 
-/* ===== 2. Objection strip ===== */
-.objections{padding:56px 0 48px;border-bottom:1px solid var(--rule)}
-.obj-grid h2{margin-bottom:24px;max-width:12em}
-.obj-list li{padding:16px 0;border-top:1px solid var(--rule);max-width:64ch}
-.obj-list li:first-child{border-top:0;padding-top:0}
-.obj-list strong{display:block;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:17px;line-height:1.3;margin-bottom:4px}
+.plan{border-radius:10px;padding:clamp(24px,3vw,44px);display:flex;flex-direction:column;gap:20px}
+.plan.a{border:2px solid var(--ink)}.plan.b{background:var(--folder)}
+.plan h3{font-size:22px}
+.price{font-family:var(--display);font-stretch:108%;font-weight:800;font-size:clamp(60px,6vw,78px);line-height:.9;letter-spacing:-.03em}
+.price small{font-family:var(--text);font-weight:400;font-size:20px;letter-spacing:0}
+.plan li{padding:11px 0;border-top:1px solid rgba(16,38,29,.18)}
+.plan .cta{margin-top:auto;align-self:flex-start}
+.terms{margin-top:28px;max-width:46em;font-size:19px}
 
-/* ===== 3. Referrals vs a pipeline ===== */
-.problem{padding:88px 0 96px}
-.problem-text{max-width:640px}
-.problem-text h2{margin-bottom:24px}
-.problem-text p+p{margin-top:16px}
-.problem-text .body{max-width:64ch}
-.ledger{width:100%;margin-top:56px;border-collapse:collapse;max-width:880px}
-.ledger caption{text-align:left}
-.ledger thead{display:none}
-.ledger tr{display:block;border-top:1px solid var(--ink);padding:16px 0 18px}
-.ledger tr:last-child{border-bottom:1px solid var(--ink)}
-.ledger td{display:block;padding:0}
-.ledger td+td{margin-top:12px}
-.ledger .side{display:block;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;color:var(--muted);margin-bottom:2px}
-.ledger td.then{color:var(--muted)}
-.ledger td.now{font-weight:600}
+.about{background:var(--mist)}
+.about .wrap{display:flex;flex-wrap:wrap;gap:48px 88px;align-items:center}
+.about img{flex:1 1 300px;max-width:460px;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 12%;border-radius:6px}
+.about .say{flex:1.4 1 420px;min-width:0;display:flex;flex-direction:column;gap:20px;font-size:clamp(19px,1.6vw,21px);line-height:1.5}
+.facts{display:grid;gap:0;font-size:17px}
+.facts li{border-top:1px solid var(--rule);padding:11px 0;display:grid;grid-template-columns:72px 1fr;gap:12px}
+.facts b{font-variant-numeric:tabular-nums}
 
-/* ===== 4. Proof: the desk ===== */
-.proof{background:var(--desk);color:var(--desk-text);padding:80px 0 88px}
-.proof h2{color:var(--desk-text);margin-bottom:16px}
-.proof .eyebrow{color:var(--desk-text)}
-.proof-intro{max-width:600px;margin-bottom:40px}
-.proof-intro p:last-child{color:var(--desk-muted)}
-.proof :focus-visible{outline-color:var(--desk-text)}
-.window{margin:0 calc(-1 * var(--gutter) + 6px);background:var(--sheet);color:var(--ink);border:1px solid #2F4639;border-radius:10px;box-shadow:var(--shadow-window);overflow:hidden}
-.win-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;background:var(--win-bar);border-bottom:1px solid var(--rule)}
-.win-bar .brandmini{font-family:var(--display);font-weight:800;font-stretch:112%;font-size:15px}
-.win-bar .flabel{color:var(--muted)}
-.win-prospect{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:16px 16px 4px}
-.win-prospect .p-name{font-family:var(--display);font-weight:700;font-size:21px;line-height:1.2}
-.win-prospect .p-who{font-size:15px;color:var(--muted)}
-.ps{position:relative;padding:20px 16px 22px}
-.ps+.ps{border-top:2px dotted var(--rule)}
-.ps-num{font-family:var(--display);font-stretch:75%;font-weight:800;font-size:15px;color:var(--muted);display:block;margin-bottom:2px;font-variant-numeric:tabular-nums}
-.ps h3{font-size:19px;margin-bottom:10px}
-.pasted{background:var(--field);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;font-size:15px;line-height:1.5}
-.pasted .flabel{display:block;margin-bottom:4px}
-.pasted p+p{margin-top:6px}
-.pasted .have{font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;color:var(--green)}
-.pasted.offer{margin-top:16px}
-.onepager{margin-top:14px;max-width:320px;background:var(--sheet);border:1px solid var(--rule);border-radius:2px;box-shadow:var(--shadow-paper);padding:14px 16px 16px}
-.onepager .op-t{font-family:var(--display);font-weight:700;font-size:18px;line-height:1.2;margin-bottom:8px}
-.onepager ol{list-style:decimal;padding-left:1.2em;font-size:15px;line-height:1.5}
-.onepager li{padding:3px 0}
-.followups .d{flex:none;width:3.6em;color:var(--muted)}
-.status.due{border-color:var(--manila-edge);background:#F6EFD6}
-.cap{margin-top:10px;font-size:15px;line-height:1.45;color:var(--muted)}
-.finding-text{font-size:17px;line-height:1.5}
-.finding-text q{font-weight:600}
-.wnote{display:block;margin-top:8px;padding-left:10px;border-left:2px solid var(--green);font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;line-height:1.35;color:var(--green)}
-.app-email{border:1px solid var(--rule);border-radius:3px;padding:12px 14px 14px;font-size:16px;line-height:1.55}
-.app-email .hdrs div{grid-template-columns:62px 1fr}
-.app-email .email-body>*+p{margin-top:10px}
-.followups .app-email{border:0;border-radius:0;padding:0 14px 14px}
-.followups .app-email p{padding:0}
-.followups{margin-top:4px}
-.followups details:first-child{margin-top:0}
-.followups details{border:1px solid var(--rule);border-radius:3px;margin-top:8px;background:var(--sheet)}
-.followups summary{min-height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;cursor:pointer;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:16px;list-style:none}
-.followups summary::-webkit-details-marker{display:none}
-.followups summary::before{content:"";width:0;height:0;border-left:6px solid var(--ink);border-top:5px solid transparent;border-bottom:5px solid transparent;flex:none}
-.followups details[open] summary::before{transform:rotate(90deg)}
-.followups details p{padding:0 14px 14px;font-size:16px;line-height:1.55}
-.inbox-row{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;border:1px solid var(--rule);border-radius:3px;padding:10px 12px;background:var(--field)}
-.inbox-row .from{font-weight:600}
-.inbox-row .subj{font-size:15px;color:var(--muted);text-align:right}
-.inbox-row .snip{grid-column:1/-1;font-size:16px}
-.built{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
-.built .what{font-weight:600;font-size:16px;margin-right:4px}
-.built .tag{border-color:var(--rule);color:var(--muted)}
-.counts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink);border-left:1px solid var(--rule)}
-.counts div{padding:8px 10px 10px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.counts b{display:block;font-family:var(--display);font-stretch:75%;font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
-.counts span{font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;color:var(--muted)}
-.rows{margin-top:14px}
-.rows li{display:grid;grid-template-columns:1fr;gap:6px;padding:12px 0;border-bottom:1px solid var(--rule)}
-.rows li:first-child{border-top:1px solid var(--rule)}
-.rows .co{font-weight:600;line-height:1.3}
-.rows .who{display:block;font-weight:400;font-size:15px;color:var(--muted)}
-.rows .status{justify-self:start}
-.status{display:inline-block;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;line-height:1.2;border:1px solid var(--muted);border-radius:3px;padding:3px 8px 2px;color:var(--ink);background:var(--sheet)}
-.proof-end{margin-top:40px;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
-.proof-end p{font-family:var(--display);font-weight:700;font-size:21px;line-height:1.3;color:var(--desk-text);max-width:28em}
-.proof .btn{background:#F4F6F0;color:#10261D;box-shadow:none}
-.proof .btn:hover{background:#FFFFFF;color:#10261D}
+details{border-top:1px solid var(--rule)}details:first-child{border-top:2px solid var(--ink)}details:last-child{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700;font-size:20px;padding:20px 0;list-style:none;display:flex;justify-content:space-between;gap:20px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--display);font-weight:700;font-size:28px;line-height:1;color:var(--green)}
+details[open]>summary::after{content:"\2212"}
+details p{padding:0 0 22px;max-width:38em}
 
-/* ===== 5. How it works + value assets ===== */
-.how-band{background:var(--band);padding:64px 0 72px}
-.how-band h2{max-width:16em;margin-bottom:40px}
-.timeline{position:relative;border-left:2px solid var(--ink);margin-left:5px}
-.timeline>li{position:relative;padding:0 0 32px 24px}
-.timeline>li:last-child{padding-bottom:0}
-.timeline>li::before{content:"";position:absolute;left:-8px;top:4px;width:14px;height:14px;background:var(--ink)}
-.t-num{display:block;font-family:var(--display);font-stretch:75%;font-weight:800;font-size:15px;color:var(--muted);margin-bottom:2px}
-.timeline h3{margin-bottom:8px}
-.timeline p{max-width:44ch}
-.dated{display:flex;gap:10px;margin-top:18px}
-.dated li{flex:1;background:var(--sheet);border:1px solid var(--rule);border-radius:2px;box-shadow:var(--shadow-paper);padding:8px 10px 10px;min-width:0}
-.dated b{display:block;font-family:var(--display);font-stretch:75%;font-weight:800;font-size:18px;line-height:1.1}
-.dated span{display:block;font-size:14px;line-height:1.3;color:var(--muted);margin-top:2px}
+.end{background:var(--folder);padding-bottom:40px}
+.end h2{font-stretch:108%;font-size:clamp(44px,7.4vw,106px);line-height:.93;letter-spacing:-.035em}
+.end .site{margin-top:48px;max-width:640px}
+footer{margin-top:96px;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:15px}
+footer a{color:var(--ink)}
 
-.assets{padding:72px 0 80px}
-.assets-grid{display:flex;flex-direction:column}
-.assets-main{display:contents}
-.assets-main .eyebrow{order:1}.assets-main h3{order:2}.assets-main>p:not(.eyebrow):not(.after){order:3}.assets-gutter{order:4;margin-top:24px}.index{order:5}.assets .after{order:6}
-.assets-main h3{font-size:28px;font-weight:800;line-height:1.08;margin-bottom:16px;max-width:16em}
-.assets-main>p{max-width:60ch}
-.index{width:100%;border-collapse:collapse;margin-top:32px}
-.index caption{text-align:left}
-.index thead{display:none}
-.index tr{display:block;border-top:1px solid var(--ink);padding:16px 0 18px}
-.index tbody tr:last-child{border-bottom:1px solid var(--ink)}
-.index td{display:block;padding:0;vertical-align:top}
-.index .sell{font-size:15px;color:var(--muted);margin-bottom:2px}
-.index .asset b{display:block;font-family:var(--display);font-weight:700;font-size:21px;line-height:1.2}
-.index .asset span{display:block;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:14px;color:var(--muted);margin-top:2px}
-.index .looks{margin-top:8px}
-.assets .after{margin-top:20px;font-weight:600}
-
-/* ===== 6. Plans ===== */
-.plans{padding:72px 0 88px}
-.plans-head{max-width:560px;margin-bottom:40px}
-.plans-head h2{margin-bottom:14px}
-.rates{background:var(--sheet);border:1px solid var(--rule);border-radius:2px;box-shadow:var(--shadow-paper)}
-.rate{position:relative;padding:24px 18px 28px}
-.rate h3{font-size:21px;margin-bottom:10px}
-.price{display:flex;align-items:baseline;gap:8px;white-space:nowrap;margin-bottom:6px}
-.price .amt{font-family:var(--display);font-stretch:112%;font-weight:800;font-size:44px;line-height:1;letter-spacing:-.02em}
-.price .per{font-size:16px;color:var(--muted)}
-.rate .for{color:var(--muted);margin-bottom:18px}
-.incl{margin-bottom:24px}
-.incl li{padding:10px 0 10px 16px;border-top:1px solid var(--rule);line-height:1.45}
-.incl li:last-child{border-bottom:1px solid var(--rule)}
-.rate .btn{width:100%}
-.rate-coach{border-top:2px solid var(--ink);outline:2px solid var(--ink);outline-offset:-2px;background:var(--sheet)}
-.rate-coach .plus{font-weight:600;margin-bottom:6px}
-.coach{margin:0 0 24px;padding:14px 0 0;border-top:1px dashed var(--rule);font-size:15px;line-height:1.5}
-.coach .who{display:block;font-weight:600;font-size:16px}
-.coach .role{display:block;color:var(--muted);margin-bottom:8px}
-.rate-mm{padding:22px 18px 24px;border-top:1px solid var(--rule);background:var(--paper)}
-.rate-mm h3{font-size:19px;font-weight:700;margin-bottom:2px}
-.rate-mm .by{font-family:var(--display);font-stretch:75%;font-weight:600;font-size:15px;color:var(--muted);margin-bottom:8px}
-.rate-mm .mm-list{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 6px;font-size:15px}
-.rate-mm .mm-list li{position:relative;padding-left:14px}
-.rate-mm .mm-list li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;background:var(--ink)}
-.rate-mm .ph{font-size:15px;margin-bottom:14px}
-.rate-mm .btn{width:100%}
-.billing{margin-top:18px;font-size:15px;color:var(--muted)}
-
-/* ===== 7. Straight answers ===== */
-.answers{padding:56px 0 64px;border-top:1px solid var(--ink)}
-.answers h2{margin-bottom:24px;font-size:28px}
-.faq div{padding:14px 0;border-top:1px solid var(--rule)}
-.faq dt{font-weight:600;font-size:16px;line-height:1.4;margin-bottom:4px}
-.faq dd{font-size:15px;line-height:1.55;color:var(--muted);max-width:60ch}
-
-/* ===== 8. Close ===== */
-.close{padding:96px 0 96px}
-.letter{max-width:560px}
-.letter h2{margin-bottom:18px}
-.letter .body{margin-bottom:22px}
-.signoff{margin-bottom:28px}
-.signoff .typed{display:block;font-size:15px;color:var(--muted);margin-top:2px}
-.letter .btn-lg{margin-bottom:10px}
-#setup-note{font-size:15px;line-height:1.45;color:var(--ink);border:1px dashed var(--muted);border-radius:3px;padding:8px 10px;margin-bottom:10px}
-
-/* ===== 9. Footer ===== */
-.foot{border-top:1px solid var(--rule);padding:22px 0 32px}
-.foot-in{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;color:var(--muted)}
-
-/* ===================== Wider phones and tablets ===================== */
-@media (min-width:600px){
-  :root{--gutter:32px}
-  .btn-lg{width:auto;padding:0 32px}
-  .letter .btn-lg{width:auto}
-  .counts{grid-template-columns:repeat(4,1fr)}
-  .rows li{grid-template-columns:1fr auto;align-items:center}
-  .rows .status{justify-self:end}
-  .ledger thead{display:table-header-group}
-  .ledger thead,.ledger tbody{display:block}
-  .ledger thead tr{border-top:0;padding:0 0 10px}
-  .ledger tr{display:grid;grid-template-columns:1fr 1fr;gap:32px}
-  .ledger th{text-align:left;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:15px;color:var(--muted);padding:0}
-  .ledger td+td{margin-top:0}
-  .ledger .side{display:none}
-  .rate-mm .btn{width:auto}
-  .window{margin:0}
+@media (max-width:760px){
+  .top nav a.opt-link{display:none}
+  .beats{grid-template-columns:1fr 1fr}
+  .tabs{margin:0 calc(-1*var(--pad));padding:0 var(--pad)}
+  .tabs button{padding:0 18px;min-height:48px;font-size:15px}
+  .page{min-height:560px}
+  .ride{margin-top:72px}.t-wait{left:0;top:-38px}.t-show{top:-38px}
 }
-
-/* ===================== Desktop ===================== */
-@media (min-width:980px){
-  :root{--gutter:48px}
-  body{font-size:18px}
-  h1{font-size:clamp(56px,5.6vw,72px);font-stretch:112%}
-  h2{font-size:44px}
-  h3{font-size:24px}
-  .lede{font-size:21px}
-  .eyebrow{font-size:17px}
-  .nav{padding:20px 0 8px}
-  .brand{font-size:21px}
-  .nav-btn{display:inline-flex}
-
-  /* Hero: 5/7 split, folder runs off the right edge */
-  .hero{padding:40px 0 96px}
-  .hero-grid{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:44px;align-items:start}
-  .hero-copy{padding-top:28px}
-  .hero h1{margin-bottom:24px}
-  .hero .lede{margin-bottom:28px}
-  .hero-copy .btn-lg{width:auto}
-  .folder{margin-right:calc(-1 * var(--gutter) - 90px)}
-  .folder-tab{height:38px;padding:0 34px 0 20px}
-  .folder-body{padding:26px 120px 30px 26px;border-right:0}
-  .folder-body{display:block}
-  .clip{width:76%;margin-top:0;transform:rotate(-1.4deg);padding:16px 20px 18px}
-  .clip-h{font-size:26px}
-  .stack{margin-left:22%;margin-top:-10px;padding-bottom:52px}
-  .email{transform:rotate(1.1deg);padding:18px 22px 20px}
-  .behind{transform:rotate(1.1deg)}
-  .behind.b1{bottom:26px;left:8px;right:-8px}
-  .behind.b2{bottom:0;left:16px;right:-16px}
-  .folder figcaption{padding-left:22%;padding-right:120px}
-
-  /* Objections: heading left, list right */
-  .objections{padding:64px 0}
-  .obj-grid{display:grid;grid-template-columns:4fr 7fr;gap:48px;align-items:start}
-  .obj-grid h2{font-size:36px;margin:0}
-  .obj-list li{display:grid;grid-template-columns:15em 1fr;gap:28px;padding:18px 0}
-  .obj-list li:first-child{padding-top:4px}
-  .obj-list strong{margin:0}
-
-  /* Problem: narrow, starts at column 3 */
-  .problem{padding:128px 0}
-  .problem-text,.ledger{margin-left:16.66%}
-  .ledger{width:auto;margin-top:72px;margin-right:0;max-width:820px}
-
-  /* Proof: text right, window wide */
-  .proof{padding:88px 0 72px}
-  .proof-intro{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:32px;max-width:1100px;margin:0 auto 40px}
-  .proof-intro .eyebrow{grid-column:1 / 8;grid-row:1}
-  .proof-intro h2{grid-column:1 / 8;grid-row:2;margin:0}
-  .proof-intro p:last-child{grid-column:8 / 13;grid-row:2;align-self:end}
-  .window{max-width:1100px;margin:0 auto}
-  .win-bar{padding:12px 20px}
-  .win-prospect{padding:22px 24px 0}
-  .steps-proof{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
-  .ps{padding:20px 24px 22px}
-  .ps5 .rows{margin-top:10px}
-  .ps5 .rows li{padding:9px 0}
-  .ps+.ps{border-top:0}
-  .ps1{grid-column:span 3}
-  .ps2{grid-column:span 3;border-left:1px solid var(--rule)}
-  .ps3{grid-column:span 6;border-left:1px solid var(--rule)}
-  .ps4{grid-column:span 5;border-top:1px solid var(--ink)!important;background:var(--field)}
-  .ps5{grid-column:span 7;border-top:1px solid var(--ink)!important;border-left:1px solid var(--rule);background:var(--field)}
-  .ps4 .inbox-row,.ps5 .rows li{background:transparent}
-  .proof-end{flex-direction:row;align-items:center;justify-content:flex-end;gap:28px;max-width:1100px;margin:32px auto 0}
-  .proof-end p{text-align:right}
-
-  /* How it works: horizontal timeline, unequal stops */
-  .how-band{padding:72px 0}
-  .how-band h2{margin-bottom:56px}
-  .timeline{display:grid;grid-template-columns:3fr 3.3fr 5.4fr;gap:40px;border-left:0;border-top:2px solid var(--ink);margin-left:0}
-  .timeline>li{padding:30px 0 0}
-  .timeline>li::before{left:0;top:-8px}
-  .dated{gap:14px}
-
-  .assets{padding:96px 0}
-  .assets-grid{display:grid;grid-template-columns:180px minmax(0,960px);gap:0}
-  .assets-main{display:block}
-  .assets-gutter{margin-top:0;order:0}
-  .assets-main h3{font-size:36px}
-  .index thead{display:table-header-group}
-  .index thead,.index tbody{display:block}
-  .index thead tr{border-top:0;padding:0 0 8px}
-  .index th{text-align:left;font-family:var(--display);font-stretch:75%;font-weight:600;font-size:15px;color:var(--muted);padding:0}
-  .index tr{display:grid;grid-template-columns:17% 34% 1fr;gap:24px;align-items:baseline}
-  .index .sell{margin:0}
-  .index .looks{margin:0}
-
-  /* Plans: one rate sheet split by a vertical rule */
-  .plans{padding:96px 0}
-  .plans-head{margin-left:8.33%}
-  .rates{display:grid;grid-template-columns:1fr 1fr;max-width:920px;margin:0 auto 0 8.33%}
-  .rate{padding:32px 36px 36px}
-  .rate-app{border-right:1px solid var(--rule)}
-  .rate-coach{box-shadow:var(--shadow-paper-strong);margin:-10px -10px -10px 0;padding:42px 46px 46px 36px;z-index:2}
-  .price .amt{font-size:52px}
-  .rate .btn{width:auto;min-width:240px}
-  .rate-mm{grid-column:1/-1;display:grid;grid-template-columns:200px 1fr auto;gap:4px 32px;align-items:start;padding:24px 36px 26px}
-  .rate-mm .mm-head{grid-row:1 / span 3}
-  .rate-mm .mm-body{display:contents}
-  .rate-mm .mm-for{grid-column:2;grid-row:1;align-self:center}
-  .rate-mm .mm-list{grid-column:2 / 4;grid-row:2;margin:6px 0 2px}
-  .rate-mm .ph{margin:0;grid-column:2 / 4;grid-row:3}
-  .rate-mm .btn{grid-row:1;grid-column:3;width:auto}
-  .billing{margin-left:8.33%}
-
-  /* Answers: heading left, two-column fine print */
-  .answers{padding:64px 0}
-  .ans-grid{display:grid;grid-template-columns:3fr 9fr;gap:48px;align-items:start}
-  .answers h2{font-size:32px;margin:0}
-  .faq{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
-
-  /* Close: a short letter, off center */
-  .close{padding:128px 0 112px}
-  .letter{margin-left:25%}
-  .letter .btn-lg{width:auto}
+@media (prefers-reduced-motion:no-preference){
+  .ride.go .up{stroke-dasharray:1;animation:draw 1.6s ease-out both}
+  .ride.go .steady{stroke-dasharray:1;animation:draw 1.2s ease-out 1.3s both}
+  @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 }
-
-
-/* Headline at 980 to 1119px: a wider text column so the H1 keeps 4 lines and never strands "Build a" */
-@media (min-width:980px) and (max-width:1119px){
-  .hero-grid{grid-template-columns:minmax(0,48fr) minmax(0,52fr);gap:36px}
-}
-
-/* MARKS:START */
-/* ==========================================================================
-   Client Pipeline v3: hand-made marks kit (Designer 2)
-   Paste everything between MARKS:START and MARKS:END into the page <style>.
-
-   Tokens. The creative direction gives hex values but no custom property
-   names, so the kit defines its own, prefixed --hm-. If the page already has
-   tokens for these, alias them here, e.g. --hm-grease: var(--pencil-red).
-   Marks drawn as data-URI backgrounds (highlight, strike, underline, bracket,
-   signature swash) bake their hex in, because CSS variables cannot reach
-   inside a data URI. Those hex values match the tokens below.
-   ========================================================================== */
-:root {
-  --hm-grease: #B3261E;      /* Grease pencil: circle, arrow, strike, stamp */
-  --hm-highlighter: #FFE066; /* Highlighter: behind quoted prospect words only */
-  --hm-graphite: var(--graphite); /* Pencil: notes, bracket, underline (#3D4A44) */
-  --hm-ink: var(--ink);           /* File ink: the signature (#10261D) */
-  --hm-hand: var(--hand);
-  --hm-label: var(--display);
-}
-
-/* Motion progress for the highlighter sweep. Registered so it can animate;
-   initial value 1 means every mark is fully drawn unless the scene plays. */
-@property --hm-p {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
-
-/* Per-mark knobs. Defaults sit in :where() (zero specificity) so a page
-   rule like [data-mark-id="hero-arrow"] { --hm-arrow-turn: -30deg } always
-   wins, wherever it appears in the stylesheet. */
-:where(.hm-arrow) { --hm-arrow-len: 5em; --hm-arrow-turn: 0deg; --hm-arrow-bend: 1; --hm-arrow-dx: 0px; --hm-arrow-dy: 0px; }
-:where(.hm-note) { --hm-tilt: -1.5deg; }
-:where(.hm-stamp) { --hm-stamp-turn: -6deg; --hm-stamp-ink: var(--hm-grease); }
-:where(.hm-circle) { --hm-circle-ink: var(--hm-grease); }
-
-.hm { pointer-events: none; }
-.hm-note, .hm-sign { pointer-events: auto; }
-
-/* --------------------------------------------------------------------------
-   Inline SVG ink (circle and arrow). Paths use non-scaling strokes so the
-   line weight stays even when the loop stretches around a long phrase, and
-   the weight is set in em so it grows with the text.
-   -------------------------------------------------------------------------- */
-.hm-ink {
-  position: absolute;
-  max-width: none;   /* pages often set svg { max-width: 100% } */
-  overflow: visible;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-}
-.hm-ink path {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.hm-circle .hm-ink path { vector-effect: non-scaling-stroke; }
-/* Reveal paths live in a <mask> inside the hero circle and hero arrow.
-   They trace each stroke with a fat white line and are what actually
-   animates, so the visible strokes keep their weight and grain while the
-   draw-on stays accurate (animating the dash on the visible strokes is
-   unreliable in Chrome with non-scaling strokes and full-page capture). */
-.hm-ink path.hm-r {
-  stroke: #fff;
-  stroke-width: 18;
-  vector-effect: none;
-  opacity: 1;
-}
-.hm-arrow .hm-ink path.hm-r { stroke-width: 11; }
-
-/* --------------------------------------------------------------------------
-   1. Circle: freehand grease-pencil loop around inline words.
-   The loop is a lopsided stadium (not an ellipse, so it clears the corners
-   of the words), overshoots its start by about 15 degrees and does not close. Two overlapping strokes
-   (heavy, then a thin echo along the bottom) plus a short pressure stroke
-   where the pencil lands.
-   -------------------------------------------------------------------------- */
-.hm-circle {
-  position: relative;
-  display: inline-block;
-  color: inherit;
-}
-.hm-circle > .hm-ink {
-  top: -0.4em;
-  left: -0.55em;
-  width: calc(100% + 1.25em);   /* replaced element: size it explicitly */
-  height: calc(100% + 0.9em);
-  color: var(--hm-circle-ink);
-  opacity: 0.9;
-  filter: url(#hm-wax);
-}
-.hm-circle .hm-c1 { stroke-width: max(2.5px, 0.085em); }
-.hm-circle .hm-c2 { stroke-width: max(1.5px, 0.045em); opacity: 0.75; }
-.hm-circle .hm-c3 { stroke-width: max(3.2px, 0.11em); opacity: 0.85; }
-/* Fallback when the inline SVG was not pasted: a static loop. */
-.hm-circle:not(:has(> .hm-ink))::after {
-  content: "";
-  position: absolute;
-  top: -0.4em; left: -0.55em; right: -0.7em; bottom: -0.5em;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  opacity: 0.9;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 100' preserveAspectRatio='none'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7' result='t'/><feColorMatrix in='t' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 2.2' result='m'/><feComposite in='SourceGraphic' in2='m' operator='in'/></filter><g filter='url(%23g)' fill='none' stroke='%23B3261E' stroke-linecap='round' stroke-linejoin='round'><path stroke-width='3.2' vector-effect='non-scaling-stroke' d='M360 26C332 14 252 8 170 7C100 6 34 5 14 12C4 18 2 34 3 52C4 70 8 88 34 93C100 100 262 99 340 95C381 93 397 80 397 57C397 34 388 16 350 9C320 4 280 1 236 2'/><path stroke-width='1.6' opacity='.75' vector-effect='non-scaling-stroke' d='M16 62C14 80 34 91 80 95C170 101 300 100 362 91'/></g></svg>") no-repeat 0 0 / 100% 100%;
-}
-
-/* --------------------------------------------------------------------------
-   2. Arrow: starts at the span's position. Aim it per data-mark-id with
-   three custom properties:
-     --hm-arrow-len   overall length (default 5em of the span's font size)
-     --hm-arrow-turn  rotation around the start point (0deg points right)
-     --hm-arrow-bend  1 bows upward, -1 bows downward
-     --hm-arrow-dx/dy nudge the start point
-   Put the arrow span INSIDE a .hm-circle (after the words) and it starts
-   from the right edge of the loop, and can never wrap onto its own line.
-   -------------------------------------------------------------------------- */
-.hm-arrow {
-  position: relative;
-  display: inline-block;
-  width: 0;
-  height: 0;
-  vertical-align: middle;
-  color: var(--hm-grease);
-}
-.hm-circle > .hm-arrow {
-  position: absolute;
-  left: calc(100% + 0.62em);
-  top: 50%;
-}
-.hm-arrow > .hm-ink,
-.hm-arrow:not(:has(> .hm-ink))::after {
-  content: "";
-  position: absolute;
-  left: calc(var(--hm-arrow-len) * -0.025 + var(--hm-arrow-dx));
-  top: calc(var(--hm-arrow-len) * -0.3125 + var(--hm-arrow-dy));
-  width: var(--hm-arrow-len);
-  height: calc(var(--hm-arrow-len) * 0.5);
-  transform-origin: 2.5% 62.5%;
-  transform: rotate(var(--hm-arrow-turn)) scaleY(var(--hm-arrow-bend));
-  opacity: 0.9;
-}
-.hm-arrow > .hm-ink { filter: url(#hm-wax); }
-.hm-arrow .hm-a1 { stroke-width: 3.3; }
-.hm-arrow .hm-a2 { stroke-width: 1.6; opacity: 0.7; }
-.hm-arrow .hm-a3 { stroke-width: 2.9; }
-.hm-arrow:not(:has(> .hm-ink))::after {
-  mix-blend-mode: multiply;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'><g fill='none' stroke='%23B3261E' stroke-linecap='round' stroke-linejoin='round'><path stroke-width='3.4' d='M4 50C20 33 48 18 86 16C112 15 133 23 149 39'/><path stroke-width='1.6' opacity='.7' d='M24 34C46 22 70 18 96 19'/><path stroke-width='3' d='M143 21C145 28 147 35 150 41C146 39 141 38 135 37'/></g></svg>") no-repeat 0 0 / 100% 100%;
-}
-
-/* --------------------------------------------------------------------------
-   3. Highlighter swipe. Three background layers per line: a chisel-tip
-   start (with pooled ink), a stretched body with wavy edges and streaks,
-   and a chisel-tip end. box-decoration-break: clone gives every wrapped
-   line its own ragged ends. Runs 0.16em past the text on both sides.
-   -------------------------------------------------------------------------- */
-.hm-highlight {
-  --hm-p: 1;
-  color: inherit;
-  padding: 0.03em 0.16em 0.01em;
-  margin: 0 -0.16em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  mix-blend-mode: multiply;
-  background-color: transparent;
-  background-repeat: no-repeat;
-  background-image:
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40' preserveAspectRatio='none'><path fill='%23FFE066' d='M20 6.6L7.6 7C5.8 7.1 5 7.9 4.6 9.4L1.2 34.2C1 35.9 1.8 36.9 3.5 37L20 37.2Z'/><path fill='%23F7D244' d='M7.6 7C5.8 7.1 5 7.9 4.6 9.4L1.2 34.2C1 35.9 1.8 36.9 3.5 37L9.4 37.1C7.8 29.6 8.1 15.6 11 6.9Z'/><path fill='%23F9D64C' d='M9 31.6L20 31.2L20 33.8L8.8 34.3Z'/></svg>"),
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40' preserveAspectRatio='none'><path fill='%23FFE066' d='M0 5.2L15.8 4.7C17.6 4.7 18.7 5.6 18.5 7.4L14.7 33.4C14.4 34.9 13.5 35.6 11.9 35.6L0 35.6Z'/><path fill='%23F9D64C' d='M0 29.9L15.4 29.4L15 32L0 32.4Z'/><path fill='%23F7D244' d='M10.6 4.9L15.8 4.7C17.6 4.7 18.7 5.6 18.5 7.4L14.7 33.4C14.4 34.9 13.5 35.6 11.9 35.6L8.4 35.6C10.6 27 11.4 14 10.6 4.9Z'/></svg>"),
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'><path fill='%23FFE066' d='M0 6.6C18 5.4 34 7.4 56 6.2C80 4.9 98 6.8 122 5.6C146 4.4 166 6.4 200 5.2L200 35.6C176 36.8 158 34.9 134 36C108 37.2 88 35.4 62 36.6C38 37.6 20 35.9 0 37.2Z'/><path fill='%23FFEB94' d='M0 9.6C40 8.6 80 10.2 120 9C150 8.2 176 9.2 200 8.2L200 10.4C176 11.4 150 10.6 120 11.4C80 12.4 40 10.8 0 11.8Z'/><path fill='%23FCDB58' d='M0 20.4C50 19.6 110 21.2 200 19.6L200 20.8C110 22.6 50 21 0 21.8Z'/><path fill='%23F9D64C' d='M0 31.6C40 30.8 90 32.2 140 31C164 30.4 184 30.6 200 29.9L200 32.4C184 33 164 33 140 33.6C90 34.8 40 33.4 0 34.3Z'/></svg>");
-  background-size:
-    calc(0.5em * min(1, var(--hm-p) * 10)) 100%,
-    calc(0.5em * min(1, var(--hm-p) * 10)) 100%,
-    calc((100% - 0.8em) * var(--hm-p) + 0.01em) 100%;
-  background-position:
-    0 0,
-    calc(100% * var(--hm-p) + 0.3em * (1 - var(--hm-p))) 0,
-    0.4em 0;
-}
-
-/* --------------------------------------------------------------------------
-   4. Strike-through: one quick grease-pencil stroke per line, heavier where
-   it lands, tapering as it lifts, with a thin second edge. Grain is baked
-   into the SVG. Overshoots the words by 0.14em each side.
-   -------------------------------------------------------------------------- */
-.hm-strike {
-  color: inherit;
-  text-decoration: none;
-  padding: 0 0.14em;
-  margin: 0 -0.14em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.9 .45' numOctaves='2' seed='4' result='t'/><feColorMatrix in='t' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.1 2.05' result='m'/><feComposite in='SourceGraphic' in2='m' operator='in'/></filter><g filter='url(%23g)' fill='%23B3261E'><path d='M1.2 14.4C2.4 10.8 6 9.4 12 9.2C50 8.6 94 7.8 134 6.9C160 6.3 182 5.6 196.6 5.2C199 5.2 199.6 6.3 198.2 7.4C188 9.4 166 11 134 12.2C96 13.6 52 14.9 13 16.2C7 16.4 2.6 16.6 1.4 15.8C.8 15.4 .8 14.8 1.2 14.4Z'/><path opacity='.55' d='M20 15.6C70 14.2 128 12.6 190 10.6L190.4 11.8C128 14 70 15.8 20.2 17Z'/></g></svg>") no-repeat 0 56% / 100% 0.72em;
-}
-
-/* --------------------------------------------------------------------------
-   5. Underline: graphite pencil, lands with a small hook, wobbles, and
-   flicks up as it lifts. Wraps line by line.
-   -------------------------------------------------------------------------- */
-.hm-underline {
-  color: inherit;
-  padding: 0 0.08em 0.04em;
-  margin: 0 -0.08em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='1.1 .3' numOctaves='2' seed='9' result='t'/><feColorMatrix in='t' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.1 2.0' result='m'/><feComposite in='SourceGraphic' in2='m' operator='in'/></filter><path filter='url(%23g)' fill='%233D4A44' opacity='.88' d='M1 5.8C2 4 4.2 4.2 6.8 5.4C30 6.8 70 7.2 110 6.6C140 6.2 168 5.3 186 4C192 3.5 196.5 2.6 199 1.4C199.7 1.8 199.3 2.9 197.6 4C190 7.6 168 9.6 136 10.6C96 11.6 52 11.4 10 10.2C5.4 10 2.4 9.2 1.3 8C.7 7.2 .6 6.4 1 5.8Z'/></svg>") no-repeat 0 100% / 100% 0.36em;
-}
-
-/* --------------------------------------------------------------------------
-   6. Margin note: Kalam in graphite, a little off the baseline grid.
-   Placement (gutter on desktop, inline under its subject on phone) is set
-   per data-mark-id in the page. Tilt per note with --hm-tilt.
-   -------------------------------------------------------------------------- */
-.hm-note {
-  display: inline-block;
-  max-width: 15em;
-  font-family: var(--hm-hand);
-  font-weight: 400;
-  font-size: 1.25rem;
-  line-height: 1.25;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--hm-graphite);
-  opacity: 0.94;
-  transform: rotate(var(--hm-tilt));
-  transform-origin: 0 60%;
-  text-wrap: balance;
-}
-@media (max-width: 979px) {
-  .hm-note { font-size: 1.125rem; }
-}
-
-/* --------------------------------------------------------------------------
-   7. Rubber stamp: condensed caps in a double border, tilted, with uneven
-   ink: a speckle mask on everything, plus heavier wear and a pressure
-   gradient on the border. Keep it on a light surface (white sheet or
-   paper): red on the dark desk fails contrast.
-   -------------------------------------------------------------------------- */
-.hm-stamp {
-  position: relative;
-  display: inline-block;
-  padding: 0.52em 0.72em 0.44em 0.8em;
-  font-family: var(--hm-label);
-  font-stretch: 62%;
-  font-weight: 800;
-  font-size: 0.9375rem;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--hm-stamp-ink);
-  opacity: 0.9;
-  mix-blend-mode: multiply;
-  transform: rotate(var(--hm-stamp-turn));
-  text-shadow: 0.05em 0.035em 0 rgba(179, 38, 30, 0.28);
-  -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='70'><filter id='n' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='11'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 3.35'/></filter><rect width='150' height='70' filter='url(%23n)'/></svg>") 0 0 / 150px 70px repeat;
-  mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='70'><filter id='n' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='11'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 3.35'/></filter><rect width='150' height='70' filter='url(%23n)'/></svg>") 0 0 / 150px 70px repeat;
-}
-.hm-stamp::before,
-.hm-stamp::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  border: 0 solid currentColor;
-}
-.hm-stamp::before {
-  inset: 0;
-  border-width: 0.17em;
-  border-radius: 3px 5px 2px 4px;
-  -webkit-mask:
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><filter id='n' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='5'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4.4 3.3'/></filter><rect width='120' height='60' filter='url(%23n)'/></svg>") 0 0 / 120px 60px repeat,
-    linear-gradient(104deg, rgba(0,0,0,.55), #000 34%, #000 72%, rgba(0,0,0,.7));
-  -webkit-mask-composite: source-in;
-  mask:
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><filter id='n' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='5'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4.4 3.3'/></filter><rect width='120' height='60' filter='url(%23n)'/></svg>") 0 0 / 120px 60px repeat,
-    linear-gradient(104deg, rgba(0,0,0,.55), #000 34%, #000 72%, rgba(0,0,0,.7));
-  mask-composite: intersect;
-}
-.hm-stamp::after {
-  inset: 0.27em 0.26em 0.25em 0.28em;
-  border-width: 1px;
-  border-radius: 2px;
-  opacity: 0.85;
-}
-
-/* --------------------------------------------------------------------------
-   8. Bracket: graphite pencil bracket down the side of a block. Put the
-   span inside the block and give the block position: relative. Built from
-   a top hook, a stretched spine and a bottom hook so the hooks never
-   distort however tall the block is. data-side="right" mirrors it.
-   -------------------------------------------------------------------------- */
-.hm-bracket {
-  position: absolute;
-  top: 0.2em;
-  bottom: 0.1em;
-  left: -1.9em;
-  width: 1.55em;
-  opacity: 0.92;
-  mix-blend-mode: multiply;
-  background-repeat: no-repeat;
-  background-image:
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 60' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.45 .9' numOctaves='2' seed='2' result='t'/><feColorMatrix in='t' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2 1.95' result='m'/><feComposite in='SourceGraphic' in2='m' operator='in'/></filter><path filter='url(%23g)' fill='%233D4A44' d='M24.5 4.4C20 3.6 13.6 4.6 9.6 7.6C6.8 9.8 5.8 13.6 5.8 19L5.6 60L9.2 60L9.4 20C9.5 14.8 10.4 12.2 12.8 10.4C16 8.2 20.4 7.4 24.2 7.2C26 7.1 26.2 4.8 24.5 4.4Z'/></svg>"),
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 60' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.45 .9' numOctaves='2' seed='8' result='t'/><feColorMatrix in='t' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2 1.95' result='m'/><feComposite in='SourceGraphic' in2='m' operator='in'/></filter><path filter='url(%23g)' fill='%233D4A44' d='M4.6 0L4.8 38C5 45.6 6.6 50 10.6 52.4C15.6 55.2 22 55.6 28.6 54C29.8 53.7 29.6 52 28.2 52C22 52.6 16.8 52.2 13 50.4C9.6 48.8 8.4 45.6 8.2 38.2L8.2 0Z'/></svg>"),
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 100' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='1' height='1'><feTurbulence type='fractalNoise' baseFrequency='.5 .12' numOctaves='2' seed='3' result='t'/><feColorMatrix in='t' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2 1.95' result='m'/><feComposite in='SourceGraphic' in2='m' operator='in'/></filter><g filter='url(%23g)' fill='%233D4A44'><path d='M5.6 0C4.4 10 1.6 24 1 40C.4 56 2.6 68 3.8 78C4.8 88 4.4 95 4.6 100L8.2 100C8 95 8.4 88 7.4 78C6.2 68 4 56 4.6 40C5.2 24 8 10 9.2 0Z'/><path opacity='.5' d='M6.6 16C4.4 26 3 34 2.8 46C2.6 56 3.8 64 5 72L5.8 72C4.6 64 3.6 56 3.8 46C4 34 5.4 26 7.6 16Z'/></g></svg>");
-  background-size: 100% 2em, 100% 2em, 100% calc(100% - 3.9em);
-  background-position: 0 0, 0 100%, 0 1.95em;
-}
-.hm-bracket[data-side="right"] {
-  left: auto;
-  right: -1.9em;
-  transform: scaleX(-1);
-}
-
-/* --------------------------------------------------------------------------
-   9. Signature: Kalam in file ink, tilted, with a quick swash under it.
-   -------------------------------------------------------------------------- */
-.hm-sign {
-  display: inline-block;
-  padding: 0 0.35em 0.28em 0.04em;
-  font-family: var(--hm-hand);
-  font-weight: 400;
-  font-size: 2.4em;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  color: var(--hm-ink);
-  opacity: 0.92;
-  transform: rotate(-5deg) skewX(-6deg);
-  transform-origin: 0 100%;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 30' preserveAspectRatio='none'><path fill='%2310261D' opacity='.85' d='M3 15.5C30 21 80 21.6 130 16.6C160 13.6 182 9.6 196 4.4C198.2 3.8 198.8 5.2 197.2 6.2C180 14 150 20.4 120 23.4C80 27 34 25.6 5.6 19C2.2 18.2 1.2 16 3 15.5Z'/></svg>") no-repeat 0 100% / 100% 0.36em;
-}
-
-/* --------------------------------------------------------------------------
-   Phone: arrows are hidden (notes drop inline under what they annotate).
-   Match this breakpoint to the page's. Hidden with visibility, not
-   display: none, because display: none cancels the draw-on and would replay
-   it whenever the window crosses the breakpoint. overflow: hidden keeps the
-   hidden arrow from adding sideways scroll.
-   -------------------------------------------------------------------------- */
-@media (max-width: 979px) {
-  .hm-arrow { visibility: hidden; overflow: hidden; }
-}
-
-/* --------------------------------------------------------------------------
-   The one motion moment. Put class="hm-scene" on the hero. On load, once:
-   at 0.40s the circle draws, then the arrow, the note fades in, and the
-   email highlighter sweeps. Done by about 1.8s. Nothing else on the page
-   animates. Under reduced motion none of this applies and every mark is
-   simply there.
-   -------------------------------------------------------------------------- */
-@media (prefers-reduced-motion: no-preference) {
-  .hm-scene .hm-ink .hm-r {
-    stroke-dasharray: 1 2;
-    animation: hm-draw var(--hm-dur, 0.65s) cubic-bezier(.42, .08, .5, .96) var(--hm-at, 0.4s) both;
-  }
-  .hm-scene .hm-circle .hm-c3 { --hm-at: 0.4s;  --hm-dur: 0.09s; }
-  .hm-scene .hm-circle .hm-c1 { --hm-at: 0.4s;  --hm-dur: 0.65s; }
-  .hm-scene .hm-circle .hm-c2 { --hm-at: 0.64s; --hm-dur: 0.22s; }
-  .hm-scene .hm-arrow  .hm-a1 { --hm-at: 1.06s; --hm-dur: 0.2s; }
-  .hm-scene .hm-arrow  .hm-a2 { --hm-at: 1.09s; --hm-dur: 0.13s; }
-  .hm-scene .hm-arrow  .hm-a3 { --hm-at: 1.27s; --hm-dur: 0.09s; }
-  .hm-scene .hm-note {
-    animation: hm-fade 0.2s ease-out 1.3s both;
-  }
-  .hm-scene .hm-highlight {
-    animation: hm-sweep 0.38s cubic-bezier(.3, .1, .3, 1) 1.42s both;
-  }
-}
-@keyframes hm-draw { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
-@keyframes hm-fade { from { opacity: 0; } }
-@keyframes hm-sweep { from { --hm-p: 0; } to { --hm-p: 1; } }
-
-/* ==========================================================================
-   Page placement for this page's hooks (Designer 1's positions, kept and
-   adjusted for the kit). The page's phone/tablet layout runs to 979px.
-   ========================================================================== */
-mark.hl{background:transparent;color:inherit}
-
-/* Hero circle: the page's boldest moment, so a heavier grease pencil here */
-[data-mark-id="hero-circle"] .hm-c1{stroke-width:max(3px,.13em)}
-[data-mark-id="hero-circle"] .hm-c2{stroke-width:max(1.6px,.06em)}
-[data-mark-id="hero-circle"] .hm-c3{stroke-width:max(3.6px,.16em)}
-[data-mark-id="hero-arrow"] .hm-a1{stroke-width:4}
-[data-mark-id="hero-arrow"] .hm-a2{stroke-width:1.8}
-[data-mark-id="hero-arrow"] .hm-a3{stroke-width:3.6}
-/* Air around the circled line so the loop clears the label above and the subline below */
-[data-mark-id="hero-circle"]{margin:.34em 0 .5em .2em}
-/* When the clipping is too narrow for one line, the headline wraps to two
-   balanced lines; cap the circle's box so the loop hugs them instead of
-   running to the sheet edge. */
-.clip-h{container-type:inline-size}
-@container (max-width:15.6em){
-  [data-mark-id="hero-circle"]{max-width:8.6em}
-}
-
-/* Below 980px: 0.2em more room on the left so the loop clears the "c" of "comfort" */
-@media (max-width:979px){
-  [data-mark-id="hero-circle"]{margin-left:.35em}
-  [data-mark-id="hero-circle"]>.hm-ink{left:-.75em;width:calc(100% + 1.45em)}
-}
-
-/* Notes: phones show them as a block under what they annotate */
-.hm-note{display:block;width:fit-content}
-.email .hm-note{margin:6px 0 2px}
-.assets-gutter .hm-note{margin-bottom:6px}
-.rate-coach .hm-note{margin:-4px 0 12px}
-
-/* Stamp: Dana's row in the window (a light row: #F7F9F5) */
-.rows .hm-stamp{justify-self:start;margin:2px 0 4px 2px}
-@media (min-width:600px){.rows .hm-stamp{justify-self:end;margin:0 6px 0 0}}
-
-/* Bracket: hidden on phone, beside App + coaching from 980px */
-.rate-coach .hm-bracket{display:none}
-
-@media (min-width:980px){
-  /* Hero note: folder gutter left of email 1, level with the highlight */
-  .email .hm-note{position:absolute;left:-30%;top:128px;width:27%;margin:0;--hm-tilt:-2deg}
-  /* Hero arrow: from the left end of the circled words, out past the
-     clipping's left margin and down into the gutter to the note */
-  [data-mark-id="hero-circle"]>[data-mark-id="hero-arrow"]{left:-0.7em;top:55%;--hm-arrow-len:12.5rem;--hm-arrow-turn:92.5deg;--hm-arrow-bend:-.6}
-  /* Asset index note: left gutter, level with the first row */
-  .assets-gutter{position:relative}
-  .assets-gutter .hm-note{position:absolute;top:236px;left:0;width:150px;margin:0;--hm-tilt:-2deg}
-  /* Coaching bracket: just inside the column's right edge */
-  .rate-coach .hm-bracket{display:block;top:30px;bottom:30px;left:auto;right:8px}
-}
-@media (min-width:1240px){
-  /* ...and outside the sheet, with the note beside it */
-  .rate-coach .hm-bracket{right:-40px}
-  .rate-coach .hm-note{position:absolute;left:calc(100% + 50px);top:44%;width:126px;margin:0;--hm-tilt:-1deg}
-}
-@media (prefers-reduced-motion:reduce){
-  .hm,.hm *{animation:none!important;transition:none!important}
-}
-/* MARKS:END */
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<!-- Hand-made marks: shared grease-pencil grain for the inline-SVG circle and arrow -->
-<svg class="hm-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
-  <filter id="hm-wax" x="-4%" y="-8%" width="108%" height="116%" color-interpolation-filters="sRGB">
-    <feTurbulence type="fractalNoise" baseFrequency="1.05" numOctaves="2" seed="7" result="t"/>
-    <feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.5 2.3" result="m"/>
-    <feComposite in="SourceGraphic" in2="m" operator="in" result="g"/>
-    <feDisplacementMap in="g" in2="t" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
-  </filter>
-</svg>
 
-<header class="nav">
-  <div class="wrap nav-in">
-    <span class="brand">Client Pipeline</span>
-    <span class="tag">Early access</span>
-    <a class="nav-signin" href="app/">Sign in</a>
-    <a class="btn btn-sm nav-btn js-apply" href="app/">Request early access</a>
-  </div>
-</header>
-
-<main>
-
-<!-- 1. Hero -->
-<section class="hero hm-scene" aria-labelledby="hero-h">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow">For marketing agencies that are good at the work</p>
-      <h1 id="hero-h">Build a client pipeline that doesn't wait on referrals.</h1>
-      <p class="lede">Enter your website. Client Pipeline learns what you do, comes up with something your customers would actually want, finds the right people, and writes each one their own outreach.</p>
-      <a class="btn btn-lg js-apply" href="app/">Request early access</a>
-      <p class="fine">Plans from $300 a month. You send every message yourself.</p>
-    </div>
-
-    <figure class="folder">
-      <div class="folder-tab"><span class="flabel">Prospect file: regional HVAC company</span></div>
-      <div class="folder-body">
-        <div class="sheet clip">
-          <p class="label-row"><span class="tag">Example</span><span class="flabel">From their homepage</span></p>
-          <p class="clip-h"><span class="hm hm-circle" data-mark-id="hero-circle">Excellence in comfort solutions<span class="hm hm-arrow" data-mark-id="hero-arrow" aria-hidden="true"><svg class="hm-ink" viewBox="0 0 160 80" aria-hidden="true" focusable="false"><mask id="hm-reveal-arrow" maskUnits="userSpaceOnUse" x="-10" y="-10" width="180" height="100"><path class="hm-r hm-a1" pathLength="1" d="M4 50C20 33 48 18 86 16C112 15 133 23 149 39"/><path class="hm-r hm-a2" pathLength="1" d="M24 34C46 22 70 18 96 19"/><path class="hm-r hm-a3" pathLength="1" d="M143 21C145 28 147 35 150 41C146 39 141 38 135 37"/></mask><g mask="url(#hm-reveal-arrow)"><path class="hm-a1" d="M4 50C20 33 48 18 86 16C112 15 133 23 149 39"/><path class="hm-a2" d="M24 34C46 22 70 18 96 19"/><path class="hm-a3" d="M143 21C145 28 147 35 150 41C146 39 141 38 135 37"/></g></svg></span><svg class="hm-ink" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><mask id="hm-reveal-circle" maskUnits="userSpaceOnUse" x="-20" y="-20" width="440" height="140"><path class="hm-r hm-c3" pathLength="1" d="M360 26C351 21 342 18 330 15"/><path class="hm-r hm-c1" pathLength="1" d="M360 26C332 14 252 8 170 7C100 6 34 5 14 12C4 18 2 34 3 52C4 70 8 88 34 93C100 100 262 99 340 95C381 93 397 80 397 57C397 34 388 16 350 9C320 4 280 1 236 2"/><path class="hm-r hm-c2" pathLength="1" d="M16 62C14 80 34 91 80 95C170 101 300 100 362 91"/></mask><g mask="url(#hm-reveal-circle)"><path class="hm-c3" d="M360 26C351 21 342 18 330 15"/><path class="hm-c1" d="M360 26C332 14 252 8 170 7C100 6 34 5 14 12C4 18 2 34 3 52C4 70 8 88 34 93C100 100 262 99 340 95C381 93 397 80 397 57C397 34 388 16 350 9C320 4 280 1 236 2"/><path class="hm-c2" d="M16 62C14 80 34 91 80 95C170 101 300 100 362 91"/></g></svg></span><!-- hero-arrow lives inside the circle (kit contract): it starts at the left end of the loop and runs down the clipping margin to hero-note. Aimed in the MARKS block. Hidden below 980px. --></p>
-          <p class="clip-sub">Quality service you can count on. Call today for a free estimate.</p>
-        </div>
-        <div class="stack">
-          <div class="sheet behind b2"><span class="flabel">Day 4 follow-up email</span></div>
-          <div class="sheet behind b1"><span class="flabel">Day 2 LinkedIn message</span></div>
-          <article class="sheet email" aria-label="Example draft, the first email to Dana">
-            <div class="email-head"><span class="tag">Example</span><span class="flabel">Day 0 first email</span></div>
-            <dl class="hdrs">
-              <div><dt>To</dt><dd>Dana, owner of a regional HVAC company</dd></div>
-              <div><dt>Subject</dt><dd>Your homepage headline</dd></div>
-            </dl>
-            <div class="email-body">
-              <p>Hi Dana,</p>
-              <p>I spent a few minutes on your homepage this morning. <mark class="hl"><span class="hm hm-highlight" data-mark-id="hero-highlight">Your headline says “Excellence in comfort solutions,” and I couldn't tell from it what you install or who you serve.</span></mark></p>
-              <span class="hm hm-note" data-mark-id="hero-note">Their exact words, quoted.</span>
-              <p>A neighbor with a broken furnace probably can't either, and they have two other tabs open.</p>
-              <p>I put together a one-page look at what a first-time visitor sees. Want me to send it over?</p>
-              <p>Alex</p>
-            </div>
-          </article>
-        </div>
-      </div>
-      <figcaption>Example only. Dana and her company are made up to show the format.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<!-- 2. Objection strip -->
-<section class="objections" aria-labelledby="obj-h">
-  <div class="wrap obj-grid">
-    <h2 id="obj-h">You stay in charge of every word.</h2>
-    <ul class="obj-list">
-      <li><strong>Written for one person.</strong> <span>No mass emails and no templates. Each message is built around something real on that company's own site.</span></li>
-      <li><strong>Nothing goes out without you.</strong> <span>Read it, change what you want, and send it from your own inbox and your own LinkedIn.</span></li>
-      <li><strong>Quoted, so you can check it.</strong> <span>Every finding quotes the exact words it rests on. If the app can't match the quote to their page, it tells you before you send.</span></li>
-    </ul>
-  </div>
-</section>
-
-<!-- 3. Referrals vs a pipeline -->
-<section class="problem" aria-labelledby="problem-h">
+<section class="hero">
   <div class="wrap">
-    <div class="problem-text">
-      <h2 id="problem-h">Referrals built your agency. A pipeline lets you pick what's next.</h2>
-      <div class="body">
-        <p>You're good at the work. You shouldn't have to wait for someone to mention your name before you get to prove it.</p>
-        <p>A pipeline means you decide who you'd love to work with, and you show up with something useful when you reach out.</p>
-      </div>
+    <header class="top">
+      <span class="brand">Client Pipeline</span>
+      <nav aria-label="Main">
+        <a class="opt-link" href="#pricing">Pricing</a>
+        <a class="opt-link" href="#tyler">Who's behind it</a>
+        <a href="app/">Sign in</a>
+      </nav>
+    </header>
+    <main>
+    <h1>Stop waiting <br>on referrals.</h1>
+    <div class="hero-row">
+      <p>For marketing agencies. Client Pipeline finds people worth talking to, makes something useful for each one, and writes the messages that start the conversation.</p>
+      <form class="site" action="app/" method="get">
+        <label for="site">See your first idea free. What's your website?</label>
+        <div class="bar"><input id="site" name="site" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="youragency.com" required><button class="cta" type="submit">Show me an idea</button></div>
+        <p class="fine">One free idea each. No card, just your work email.</p>
+      </form>
     </div>
-    <table class="ledger">
-      <caption class="vh">Waiting on referrals compared with running a pipeline</caption>
-      <thead><tr><th scope="col">Waiting on referrals</th><th scope="col">Running a pipeline</th></tr></thead>
-      <tbody>
-        <tr>
-          <td class="then"><span class="side" aria-hidden="true">Waiting on referrals</span>New work shows up when someone remembers your name.</td>
-          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>People who fit land on your list every week, and you choose who to write to.</td>
-        </tr>
-        <tr>
-          <td class="then"><span class="side" aria-hidden="true">Waiting on referrals</span>Your cold emails <span class="vh">(crossed out:)</span><span class="hm hm-strike" data-mark-id="ledger-strike">sound like every other agency's</span>.</td>
-          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>Every first email opens with something real about their business, and something useful for them.</td>
-        </tr>
-        <tr>
-          <td class="then"><span class="side" aria-hidden="true">Waiting on referrals</span>You're guessing where things stand.</td>
-          <td class="now"><span class="side" aria-hidden="true">Running a pipeline</span>You can see who's due a message today, who replied, and who's booked.</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+    </main>
 
-<!-- 4. Proof: one prospect, start to finish -->
-<section class="proof" aria-labelledby="proof-h">
-  <div class="wrap">
-    <div class="proof-intro">
-      <p class="eyebrow">One prospect, start to finish</p>
-      <h2 id="proof-h">From someone you've never met to a call on the calendar.</h2>
-      <p>The app finds people who fit and writes to each one about their business. You choose who's worth your time, and you always know who's due next.</p>
-    </div>
-
-    <figure class="window">
-      <figcaption class="win-bar">
-        <span class="tag">Example data</span>
-        <span class="brandmini" aria-hidden="true">Client Pipeline</span>
-        <span class="flabel">Workspace: Your agency</span>
-        <span class="vh">Dana, her company and the other prospects are made up to show the format.</span>
-      </figcaption>
-      <div class="win-prospect">
-        <p class="p-name">Regional HVAC company</p>
-        <p class="p-who">Dana, owner</p>
+    <div class="file">
+      <div class="tabs" role="tablist" aria-label="See how it works">
+        <button type="button" role="tab" id="t0" aria-controls="p0" aria-selected="false" tabindex="-1">1. Your company</button>
+        <button type="button" role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">2. Your idea</button>
+        <button type="button" role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">3. Your people</button>
+        <button type="button" role="tab" id="t3" aria-controls="p3" aria-selected="true">4. Their messages</button>
+        <button type="button" role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1">5. Every day</button>
       </div>
-      <ol class="steps-proof">
-        <li class="ps ps1">
-          <span class="ps-num">01</span>
-          <h3>The right person</h3>
-          <div class="pasted">
-            <p><b>Dana</b>, owner</p>
-            <p>Regional HVAC company, <span style="white-space:nowrap">21-50</span> people</p>
-            <p class="have">Work email checked<br>LinkedIn profile</p>
+      <div class="folder">
+        <div class="page" role="tabpanel" id="p0" aria-labelledby="t0" hidden>
+          <div class="two">
+            <div class="stack"><h2>It learns your agency from your website.</h2>
+              <p style="font-size:20px">Bright Harbor writes and designs websites for B2B companies whose product is hard to explain. Most clients come from cybersecurity.</p>
+              <p class="muted small">Example. Bright Harbor is made up. You check what it learned and fix anything it got wrong.</p></div>
+            <div class="stack" style="gap:10px"><p><b>Who do you want more of?</b></p>
+              <div class="opt on"><b>Cybersecurity vendors</b><br>Buyers compare tools that all sound the same.</div>
+              <div class="opt"><b>Healthcare software</b><br>Clinical buyers can't tell what it does without a call.</div>
+              <div class="opt"><b>Industrial tech</b><br>The site talks to engineers, not to who signs.</div></div>
           </div>
-          <p class="cap">Why she fits: right size, right area, and she makes the call on marketing.</p>
-        </li>
-        <li class="ps ps2">
-          <span class="ps-num">02</span>
-          <h3>What it found</h3>
-          <p class="finding-text">The headline says <q>Excellence in comfort solutions.</q> A visitor can't tell what they install or who they serve.</p>
-          <span class="wnote">Quoted, so you can check it.</span>
-          <div class="pasted offer">
-            <span class="flabel">What you offer her</span>
-            <p><b>The neighbor test:</b> what a homeowner learns from her page in five seconds.</p>
+        </div>
+        <div class="page" role="tabpanel" id="p1" aria-labelledby="t1" hidden>
+          <div class="two">
+            <div class="note"><p class="hand" style="font-size:22px;color:#8F1D17">Start with this one.</p>
+              <h2 style="margin:8px 0 14px">The shortlist test</h2>
+              <p style="font-size:20px">Their homepage next to two rivals, with the logos covered. Can a buyer tell them apart?</p></div>
+            <div class="stack" style="gap:20px"><h3>It comes up with something your customer would forward to their boss.</h3>
+              <p><b>Why they'd want it.</b> Marketing keeps hearing "we need to stand out." This is something to show the CEO.</p>
+              <p><b>The conversation it starts.</b> They ask what would set them apart. That's the work you sell.</p>
+              <p class="muted small">Example. Yours comes from what you sell and who you serve.</p></div>
           </div>
-        </li>
-        <li class="ps ps3">
-          <span class="ps-num">03</span>
-          <h3>Her outreach, all seven touches</h3>
-          <div class="followups">
-            <details>
-              <summary><span class="d">Day 0</span> First email</summary>
-                <div class="app-email">
-                  <dl class="hdrs">
-                    <div><dt>To</dt><dd>Dana, owner of a regional HVAC company</dd></div>
-                    <div><dt>Subject</dt><dd>Your homepage headline</dd></div>
-                  </dl>
-                  <div class="email-body">
-                    <p>Hi Dana,</p>
-                    <p>I spent a few minutes on your homepage this morning. Your headline says &ldquo;Excellence in comfort solutions,&rdquo; and I couldn't tell from it what you install or who you serve.</p>
-                    <span class="wnote">One finding. Just one.</span>
-                    <p>A neighbor with a broken furnace probably can't either, and they have two other tabs open.</p>
-                    <span class="wnote">Their customer, not your service.</span>
-                    <p>I put together a one-page look at what a first-time visitor sees. Want me to send it over?</p>
-                    <span class="wnote">Small ask. Easy yes.</span>
-                    <p>Alex</p>
-                  </div>
-                </div>
-            </details>
-            <details open>
-              <summary><span class="d">Day 0</span> LinkedIn connection note</summary>
-              <p>Hi Dana, I help home service companies with their websites, and one line on yours stuck with me. Good to connect.</p>
-            </details>
-            <details>
-              <summary><span class="d">Day 2</span> LinkedIn message</summary>
-              <p>Thanks for connecting, Dana. One thing from that one-pager: the free estimate is the best offer on your page, and it's the last thing people read. Want the rest?</p>
-            </details>
-            <details>
-              <summary><span class="d">Day 4</span> Follow-up email</summary>
-              <p>Hi Dana, one more thought. Your page asks people to call today. If the line above it said what you fix and where, that ask would land a lot harder. The one-pager shows what I mean. Want it?</p>
-            </details>
-            <details>
-              <summary><span class="d">Day 5</span> Call opener</summary>
-              <p>Hi Dana, it's Alex. I sent you a note about your homepage headline. Can I ask how most new customers find you right now?</p>
-            </details>
-            <details>
-              <summary><span class="d">Day 7</span> Second LinkedIn message</summary>
-              <p>Here's one you can try today, Dana. Read your headline to a friend and ask what you do. Their answer tells you what to change.</p>
-            </details>
-            <details>
-              <summary><span class="d">Day 10</span> Closing email</summary>
-              <p>Hi Dana, I'll leave this here. The one-page look at your homepage is yours any time it's useful.</p>
-            </details>
+        </div>
+        <div class="page" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
+          <h2 style="margin-bottom:20px">It finds the people who'd care. You pick who hears from you.</h2>
+          <ul class="who">
+            <li><span class="a"><b>Dana Okafor</b><br><span class="muted">VP of Marketing, Northlock</span></span><span class="b">Right size, sells through demos, and she runs the website.</span><span class="n">94</span></li>
+            <li><span class="a"><b>Marcus Hale</b><br><span class="muted">Head of Marketing, Sentry Ridge</span></span><span class="b">Same market as your best clients.</span><span class="n">88</span></li>
+            <li><span class="a"><b>Priya Raman</b><br><span class="muted">CMO, Palisade Cloud</span></span><span class="b">A little bigger than usual, but the same problem.</span><span class="n">81</span></li>
+            <li><span class="a"><b>Owen Park</b><br><span class="muted">Founder, Keystone Audit</span></span><span class="b">Smaller team, and he makes the call himself.</span><span class="n">76</span></li>
+          </ul>
+          <p class="muted small" style="margin-top:14px">Example people. The number is how closely each one matches your ideal client, out of 100.</p>
+        </div>
+        <div class="page" role="tabpanel" id="p3" aria-labelledby="t3">
+          <div class="two">
+            <div class="stack" style="gap:24px"><h2>Every message starts from something real.</h2>
+              <div class="clip"><p class="muted small" style="margin-bottom:10px">From Northlock's homepage</p>
+                <span class="circled">Security without compromise<svg viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="M362 18C330 6 180 2 60 9C14 12 4 26 5 42C6 62 40 73 150 75C270 77 372 72 393 50C404 36 384 14 300 7"/></svg></span>
+                <p style="margin-top:18px;font-size:17px">Two of their competitors could use this line word for word.</p></div>
+              <p class="muted small">Example. Dana and Northlock are made up.</p></div>
+            <div class="mail"><p class="hd"><span class="muted">To</span> Dana, VP of Marketing<br><span class="muted">Subject</span> <b>Northlock with the logo covered</b></p>
+              <div class="bd"><p>Hi Dana,</p>
+                <p><span class="hl">I put your homepage next to two competitors and covered the logos. "Security without compromise" could have been any of the three.</span></p>
+                <p>You do have a line that only you could say. It's near the bottom of the page.</p>
+                <p>I put the comparison on one page. Want me to send it over?</p><p>Alex</p></div>
+              <p class="nx">Next: LinkedIn note today, a message on day 2, a follow-up on day 4, a call on day 5.</p></div>
           </div>
-          <p class="cap">Open an email in Gmail with one click. LinkedIn messages copy and take you to her profile.</p>
-        </li>
-        <li class="ps ps4">
-          <span class="ps-num">04</span>
-          <h3>The reply</h3>
-          <div class="inbox-row">
-            <span class="from">Dana</span>
-            <span class="subj">Re: Your homepage headline</span>
-            <span class="snip">Sure, send it over.</span>
-          </div>
-          <p class="built"><span class="what">Her one-pager: ready to send</span><span class="tag">Copy</span><span class="tag">Download</span></p>
-          <div class="onepager">
-            <p class="op-t">The neighbor test</p>
-            <ol>
-              <li>What they see first</li>
-              <li>What they still don't know</li>
-              <li>Why they open the next tab</li>
+        </div>
+        <div class="page" role="tabpanel" id="p4" aria-labelledby="t4" hidden>
+          <div class="two">
+            <div class="stack" style="gap:20px"><h2>Open it. Send what's due. Get back to work.</h2>
+              <p style="font-size:20px">The app lines up who to write to each day, with the message ready. You read it, change what you want, and send it from your own Gmail and LinkedIn.</p>
+              <div><p style="margin-bottom:10px"><b>This week</b></p>
+                <ol class="days" aria-label="Example week, three days done"><li class="on">Mon</li><li class="on">Tue</li><li class="on">Wed</li><li>Thu</li><li>Fri</li></ol></div></div>
+            <ol class="due">
+              <li class="done"><b>&#10003;</b><span><b>Priya Raman</b><br>First email</span></li>
+              <li class="now"><b>2</b><span><b>Dana Okafor</b><br>LinkedIn message, day 2</span></li>
+              <li><b>3</b><span><b>Marcus Hale</b><br>Follow-up email, day 4</span></li>
+              <li><b>4</b><span><b>Owen Park</b><br>Call opener, day 5</span></li>
+              <li><b>5</b><span><b>Lena Ortiz</b><br>First email</span></li>
             </ol>
           </div>
-        </li>
-        <li class="ps ps5">
-          <span class="ps-num">05</span>
-          <h3>Your pipeline</h3>
-          <div class="counts">
-            <div><b>4</b><span>Drafted</span></div>
-            <div><b>3</b><span>Sent</span></div>
-            <div><b>2</b><span>Replied</span></div>
-            <div><b>1</b><span>Call booked</span></div>
-          </div>
-          <ul class="rows">
-            <li><span class="co">Regional HVAC company<span class="who">Dana, owner</span></span><span class="hm hm-stamp" data-mark-id="window-stamp">Replied</span></li>
-            <li><span class="co">Family dental group<span class="who">Priya, practice manager</span></span><span class="status">Call booked</span></li>
-            <li><span class="co">Commercial roofing contractor<span class="who">Marcus, president</span></span><span class="status due">LinkedIn message due</span></li>
-            <li><span class="co">Boutique law firm<span class="who">Elena, managing partner</span></span><span class="status">Drafted</span></li>
-          </ul>
-          <span class="wnote">You always know who's due.</span>
-        </li>
-      </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="ride-h">
+  <div class="wrap">
+    <div class="two" style="align-items:end">
+      <h2 class="big" id="ride-h">Get off the revenue rollercoaster.</h2>
+      <p style="font-size:20px">The service businesses that make money are the ones that put in a consistent effort. The ones that spin their wheels are waiting for business to come to them.</p>
+    </div>
+    <figure class="ride" id="ride">
+      <svg viewBox="0 0 1200 400" preserveAspectRatio="none" role="img" aria-label="A sketch of two lines. One swings up and down like a rollercoaster. The other climbs slowly and steadily.">
+        <path class="up" pathLength="1" stroke="#B3261E" stroke-width="5" d="M10 300C60 120 110 40 170 44C250 50 300 340 400 356C480 366 520 90 610 70C700 52 750 350 840 362C920 372 950 130 1030 104C1090 86 1130 250 1190 330"/>
+        <path class="steady" pathLength="1" stroke="#0E6A48" stroke-width="7" d="M10 352C200 340 380 296 600 238C820 180 1010 120 1190 52"/>
+      </svg>
+      <span class="tag hand t-wait">waiting for work</span>
+      <span class="tag hand t-show">showing up every day</span>
     </figure>
-
-    <div class="proof-end">
-      <p>You've got the skill. Let's build you a pipeline you control.</p>
-      <a class="btn btn-lg js-apply" href="app/">Request early access</a>
-    </div>
+    <ol class="beats">
+      <li><b>A big client lands.</b>Everyone's heads down.</li>
+      <li><b>Nobody's selling.</b>There's no time for it.</li>
+      <li><b>The project ends.</b>The pipeline is empty.</li>
+      <li><b>You scramble.</b>Then it starts over.</li>
+    </ol>
+    <p class="muted small" style="margin-top:20px">A sketch of the pattern, not a forecast.</p>
   </div>
 </section>
 
-<!-- 5. How it works + example ideas -->
-<section class="how" aria-labelledby="how-h">
-  <div class="how-band">
-    <div class="wrap">
-      <p class="eyebrow">How it works</p>
-      <h2 id="how-h">Start with your website. End up talking to the right people.</h2>
-      <ol class="timeline">
-        <li class="t1">
-          <span class="t-num">01</span>
-          <h3>Your company</h3>
-          <p>Enter your website. The app reads it, looks you up, and comes back with what you sell, who you're best for, and what you can prove. You fix anything it got wrong.</p>
-        </li>
-        <li class="t2">
-          <span class="t-num">02</span>
-          <h3>Your idea</h3>
-          <p>You get three useful things you could make for that type of customer, with why they'd want each one and the conversation it starts. Pick one, or point it in a new direction.</p>
-        </li>
-        <li class="t3">
-          <span class="t-num">03</span>
-          <h3>Your prospects</h3>
-          <p>The app looks for decision makers who match, up to 25 a week, and ranks them by fit. Choose one and it writes their whole sequence: three emails, a LinkedIn note, two LinkedIn messages, and a call opener. Change anything you want.</p>
-          <ol class="dated" aria-label="How the sequence is spread out">
-            <li><b>Day 0</b><span>First email and LinkedIn note</span></li>
-            <li><b>Days 2 to 7</b><span>Messages, a follow-up, a call</span></li>
-            <li><b>Day 10</b><span>Closing email</span></li>
-          </ol>
-        </li>
-      </ol>
-    </div>
-  </div>
-
-  <div class="assets">
-    <div class="wrap assets-grid">
-      <div class="assets-gutter"><span class="hm hm-note" data-mark-id="assets-note">Would you open this?</span></div>
-      <div class="assets-main">
-        <h3>Lead with something they'd actually want.</h3>
-        <p>Before you ask for anything, you offer something useful. The app comes up with it around your type of customer, then makes a custom one-pager for each prospect. Here's the kind of thing it's after.</p>
-        <table class="index">
-          <caption class="vh">Example ideas for different types of customers</caption>
-          <thead><tr><th scope="col">If you serve</th><th scope="col">You could lead with</th><th scope="col">Why they'd want it</th></tr></thead>
-          <tbody>
-            <tr><td class="sell">Home service companies</td><td class="asset"><b>The neighbor test</b><span>What a homeowner learns in five seconds</span></td><td class="looks">Homeowners compare a few tabs before they call. This shows what they see.</td></tr>
-            <tr><td class="sell">Cybersecurity vendors</td><td class="asset"><b>The shortlist test</b><span>Their homepage next to two rivals, logos covered</span></td><td class="looks">Marketing keeps hearing "we need to stand out." This is something to show the CEO.</td></tr>
-            <tr><td class="sell">Dental groups</td><td class="asset"><b>The first visit walkthrough</b><span>Booking an appointment, as a new patient sees it</span></td><td class="looks">Patients who give up never say so. This shows where it could happen.</td></tr>
-            <tr><td class="sell">Online stores</td><td class="asset"><b>The unanswered questions list</b><span>What a shopper still wonders on a product page</span></td><td class="looks">It's a to-do list they can hand to whoever owns the page.</td></tr>
-            <tr><td class="sell">Law firms</td><td class="asset"><b>The referral check</b><span>What someone sees after a friend passes on the name</span></td><td class="looks">Referred clients still look a firm up first. This shows what they find.</td></tr>
-          </tbody>
-        </table>
-        <p class="after">These are examples. Yours come from what you sell and who you serve.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 6. Plans -->
-<section class="plans" aria-labelledby="plans-h">
+<section style="padding-top:0" aria-labelledby="tpl-h">
   <div class="wrap">
-    <div class="plans-head">
-      <h2 id="plans-h">Pick how much help you want.</h2>
-      <p>Every plan starts with the same app. The difference is how much of a coach you want in your corner.</p>
+    <h2 class="big" id="tpl-h" style="max-width:13em;margin-bottom:56px">They can smell a template. So can you.</h2>
+    <div class="two" style="align-items:start">
+      <div><p class="cap">What everyone sends</p>
+        <div class="letter bad"><p>Hi {First Name},</p>
+          <p><s>I hope this finds you well.</s> I came across {Company} and <s>was so impressed</s> by what you're doing in the {Industry} space.</p>
+          <p>We help businesses like yours <s>drive growth with results-driven marketing</s>.</p><p>Do you have 15 minutes this week?</p>
+          <p class="hand" style="font-size:24px;color:#B3261E">Could be anyone, to anyone.</p></div></div>
+      <div><p class="cap">What you send</p>
+        <div class="letter good"><p>Hi Marcus,</p>
+          <p>I walked through booking a first visit on your site, the way a new patient would. <span class="hl">It ends at "Contact us for availability," with no times to pick from.</span></p>
+          <p>I wrote up the whole trip on one page, with the two spots where a patient is most likely to give up.</p><p>Want to see it?</p>
+          <p class="hand" style="font-size:24px;color:#0E6A48">Only works for Marcus.</p></div></div>
     </div>
-    <div class="rates">
-      <div class="rate rate-app">
-        <h3>The app</h3>
-        <p class="price"><span class="amt">$300</span><span class="per">a month</span></p>
-        <p class="for">Agencies that want to run it themselves.</p>
-        <ul class="incl">
-          <li>Research on your agency, and ideas made for your type of customer</li>
-          <li>Up to 25 best-fit prospects a week, or bring your own list</li>
-          <li>A custom sequence for each one: emails, LinkedIn messages, and a call opener</li>
-          <li>A finished one-pager to send when they reply</li>
-          <li>A tracker that shows who's due today, who replied, and who's booked</li>
-        </ul>
-        <a class="btn btn-outline js-apply" href="app/">Request early access</a>
-      </div>
-      <div class="rate rate-coach">
-        <span class="hm hm-bracket" data-side="right" data-mark-id="plans-bracket" aria-hidden="true"></span>
-        <h3>App + coaching</h3>
-        <span class="hm hm-note" data-mark-id="plans-note">Second set of eyes, every week.</span>
-        <p class="price"><span class="amt">$1,500</span><span class="per">a month</span></p>
-        <p class="for">Agencies that want a guide in their corner.</p>
-        <p class="plus">Everything in the app, plus:</p>
-        <ul class="incl">
-          <li>A 1:1 onboarding call to set your targeting and your voice</li>
-          <li>Guided setup, with coach prompts under each question and a kickoff recap</li>
-          <li>A weekly review of your prospects and drafts</li>
-          <li>Help responding to the replies you get</li>
-        </ul>
-        <p class="coach"><span class="who">Tyler Pigott</span><span class="role">Entrepreneur, sales and marketing leader, and coach</span>“I built Client Pipeline because <span class="ph">[why Tyler built it, 8 to 12 words]</span>.”</p>
-        <a class="btn js-apply" href="app/">Request early access</a>
-      </div>
-      <div class="rate-mm">
-        <div class="mm-head">
-          <h3>Mastermind</h3>
-          <p class="by">By invitation</p>
-        </div>
-        <div class="mm-body">
-          <p class="mm-for">Owners who want to grow alongside peers.</p>
-          <ul class="mm-list">
-            <li>A small group of agency owners</li>
-            <li>Monthly working sessions</li>
-            <li>Shared playbooks</li>
-          </ul>
-        </div>
-        <p class="ph">[Confirm: does the mastermind include the app or coaching?]</p>
-        <a class="btn btn-quiet js-apply" href="app/">Ask about the mastermind</a>
-      </div>
-    </div>
-    <p class="billing">[Billing terms: month to month or a minimum term, and whether early access pricing is locked in.]</p>
   </div>
 </section>
 
-<!-- 7. Straight answers -->
-<section class="answers" aria-labelledby="ans-h">
-  <div class="wrap ans-grid">
-    <h2 id="ans-h">Straight answers before you ask.</h2>
-    <dl class="faq">
-      <div><dt>Is this a mass email tool?</dt><dd>No. It works like a good sales rep would: one person at a time, with something useful for each one. There's no blast button.</dd></div>
-      <div><dt>Does it send the messages for me?</dt><dd>No. Emails open in your Gmail, ready to send. LinkedIn messages copy and open the right profile. Your name and your domain stay in your hands.</dd></div>
-      <div><dt>Does it find prospects for me?</dt><dd>Yes. Up to 25 a week, ranked by fit, with their role, LinkedIn, and a checked work email when there's a good one. You choose who makes your list. You can add your own or import one too.</dd></div>
-      <div><dt>Does it read their website?</dt><dd>Yes, the public pages. Every finding quotes the words it rests on, so give it a quick check on their live page before you send.</dd></div>
-      <div><dt>Does it guarantee new clients?</dt><dd>No. It helps you start better conversations with the right people. Running the call and winning the work is still yours, and you're good at that part.</dd></div>
-      <div><dt>What do I need to get started?</dt><dd>Your website. If you have two or three emails you've written, paste them in and the drafts will sound more like you.</dd></div>
-    </dl>
+<section class="deep" aria-labelledby="worth-h">
+  <div class="wrap two" style="align-items:center">
+    <div><h2 class="big" id="worth-h">What's one new client worth?</h2>
+      <p class="sub" style="margin-top:24px;font-size:20px;max-width:26em">Slide it to your average project. This is plain arithmetic, not a promise. You still have to win the work, and you're good at that part.</p></div>
+    <div><label for="worth" style="display:flex;justify-content:space-between;font-weight:600"><span>Average project</span><output id="worth-v" for="worth">$12,000</output></label>
+      <input id="worth" type="range" min="2000" max="60000" step="1000" value="12000">
+      <p class="sum" id="months" style="margin-top:28px">40</p>
+      <p style="margin-top:12px;font-size:22px"><span id="mword">months</span> of the app, paid for by one client.</p>
+      <p class="sub" style="margin-top:6px">With coaching, it covers <span id="cmonths">8 months</span>.</p></div>
   </div>
 </section>
 
-<!-- 8. Close -->
-<section class="close" id="early-access" aria-labelledby="close-h">
+<section id="pricing" aria-labelledby="price-h">
   <div class="wrap">
-    <div class="letter">
-      <h2 id="close-h">You're good at the work. Let's go show people.</h2>
-      <p class="body">Request early access with your work email. I review every request personally, and once you're approved you can choose a plan and set up your first prospects right away.</p>
-      <p class="signoff"><span class="hm hm-sign" data-mark-id="close-sign">Tyler</span><span class="typed">Tyler Pigott, founder of Client Pipeline</span></p>
-      <a class="btn btn-lg js-apply" href="app/">Request early access</a>
-      <p class="fine">Plans from $300 a month. You send every message yourself.</p>
+    <h2 class="big" id="price-h" style="margin-bottom:56px">Run it yourself, or run it with me.</h2>
+    <div class="two" style="gap:24px">
+      <div class="plan a"><h3>The app</h3><p class="price">$300<small> a month</small></p>
+        <ul><li>Ideas made for your type of customer</li><li>Up to 25 people a week who fit</li><li>Emails, LinkedIn messages and a call opener for each one</li><li>A finished one-pager to send when they say yes</li><li>A daily list of who to write to next</li></ul>
+        <a class="cta" href="#site">See my first idea free</a></div>
+      <div class="plan b"><h3>The app and a coach</h3><p class="price">$1,500<small> a month</small></p>
+        <ul><li>Everything in the app</li><li>A 1:1 onboarding call to set your targeting and your voice</li><li>A weekly review of your prospects and drafts</li><li>Help with the replies you get</li></ul>
+        <a class="cta dark" href="app/">Request a coaching spot</a></div>
+    </div>
+    <p class="terms"><b>Month to month. Cancel any time.</b> But come in planning to stick with it. This works the way sales works: a little every day, over time. One good month won't do it, and neither will sitting and waiting.</p>
+    <p class="muted" style="margin-top:14px;font-size:16px">There's also a small mastermind for agency owners, by invitation.</p>
+  </div>
+</section>
+
+<section class="about" id="tyler" aria-labelledby="ty-h">
+  <div class="wrap">
+    <img src="img/tyler.jpg" width="900" height="1349" loading="lazy" alt="Tyler Pigott, smiling, seated at a wooden table">
+    <div class="say">
+      <h2 class="big" id="ty-h" style="font-size:clamp(34px,4.2vw,58px)">I started my agency with $300.</h2>
+      <p>I also had a young family and a mortgage.</p>
+      <p>I've talked about the revenue rollercoaster many times, because I keep seeing it. The service businesses that make money put in a consistent effort. The ones that spin their wheels wait for business to come to them.</p>
+      <p>I built Client Pipeline to make that consistent effort a lot easier to keep up.</p>
+      <ul class="facts">
+        <li><b>2015</b><span>Started Lone Fir Creative with $300</span></li>
+        <li><b>2018</b><span>Became StoryBrand Certified</span></li>
+        <li><b>2023</b><span>Sold the agency to Hawke Media, after growing a remote team across 16 states</span></li>
+      </ul>
+      <p class="hand" style="font-size:40px;line-height:1">Tyler</p>
+      <p class="muted" style="font-size:17px">Tyler Pigott, founder. I read every request myself.</p>
     </div>
   </div>
 </section>
 
-</main>
-
-<footer class="foot">
-  <div class="wrap foot-in">
-    <span>[Your company name]</span>
-    <span>[Privacy policy]</span>
-    <span>[Terms]</span>
-    <span>Results vary from agency to agency.</span>
+<section aria-labelledby="faq-h">
+  <div class="wrap two">
+    <h2 class="big" id="faq-h" style="font-size:clamp(32px,4vw,54px)">Fair questions.</h2>
+    <div>
+      <details open><summary>What do I get for free?</summary><p>One idea, made for your agency. We read your website, work out who you serve best, and come up with something useful to send them. You also see how many people fit. It's yours to keep.</p></details>
+      <details><summary>Will it send things without me?</summary><p>No. You read every message, change what you want, and send it from your own Gmail and LinkedIn.</p></details>
+      <details><summary>Where do the people come from?</summary><p>A business contact database, matched to your ideal client, with a checked work email when there's a good one. You can add your own list too.</p></details>
+      <details><summary>How much time does it take?</summary><p>You enter your website and check what it learned. After that, you open your list each day and send what's due.</p></details>
+      <details><summary>Is there a contract?</summary><p>No. It's month to month, and you can cancel from your billing page. The people who get the most from outreach keep at it, so give it a fair run.</p></details>
+      <details><summary>Do you guarantee clients?</summary><p>No. It gets you into better conversations with the right people. Winning the work is still yours.</p></details>
+    </div>
   </div>
-</footer>
+</section>
+
+<section class="end" aria-labelledby="end-h">
+  <div class="wrap">
+    <h2 class="big" id="end-h">You're good at the work. Let's go show people.</h2>
+    <form class="site" action="app/" method="get">
+      <label for="site2">See your first idea free. What's your website?</label>
+      <div class="bar"><input id="site2" name="site" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="youragency.com" required><button class="cta" type="submit">Show me an idea</button></div>
+      <p class="fine">One free idea each. No card, just your work email.</p>
+    </form>
+    <footer><span>Client Pipeline, by Tyler Pigott</span><a href="app/">Sign in</a><span>Results vary from agency to agency.</span></footer>
+  </div>
+</section>
 
 <script>
 (function(){
-  // Paste your application form or calendar link between the quotes. It must start with https://
-  var APPLY_URL = '';
-  if (/^https:\/\//.test(APPLY_URL)) {
-    var links = document.querySelectorAll('.js-apply');
-    for (var i = 0; i < links.length; i++) links[i].setAttribute('href', APPLY_URL);
-    var note = document.getElementById('setup-note');
-    if (note) note.remove();
-  }
+  var tabs=[].slice.call(document.querySelectorAll('[role=tab]'));
+  function show(i,focus){tabs.forEach(function(t,n){var on=n===i;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;document.getElementById(t.getAttribute('aria-controls')).hidden=!on;});
+    if(focus)tabs[i].focus();var b=tabs[i].parentNode;b.scrollTo({left:tabs[i].offsetLeft-b.offsetLeft-40,behavior:'instant'});}
+  tabs.forEach(function(t,i){t.addEventListener('click',function(){show(i);});
+    t.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();show((i+d+tabs.length)%tabs.length,true);}});});
+  show(3);
+  var w=document.getElementById('worth'),n=function(x){return x<10&&x%1?x.toFixed(1):String(Math.round(x));};
+  function sum(){var v=+w.value,m=n(v/300),c=n(v/1500);
+    document.getElementById('worth-v').textContent='$'+v.toLocaleString('en-US');document.getElementById('months').textContent=m;
+    document.getElementById('cmonths').textContent=c+(c==='1'?' month':' months');}
+  w.addEventListener('input',sum);sum();
+  var ride=document.getElementById('ride');
+  if('IntersectionObserver' in window){var o=new IntersectionObserver(function(e){if(e[0].isIntersecting){ride.classList.add('go');o.disconnect();}},{threshold:.4});o.observe(ride);}
 })();
 </script>
 </body>

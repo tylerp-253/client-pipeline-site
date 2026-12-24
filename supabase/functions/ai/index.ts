@@ -15,12 +15,15 @@
 //   research  one finding and a full outreach sequence for one prospect
 //   asset     the finished one-page piece
 //   recap     the coach's kickoff recap
+//   rewrite   one message, said a different way
+//   free_brief, free_idea   the one free idea each person gets before approval or payment
 //   status    which optional services are connected (not counted)
 //
 // Secrets this function reads (set them under Edge Functions > Secrets):
 //   ANTHROPIC_API_KEY   required, from console.anthropic.com
 //   MOLTSETS_API_KEY    optional, from app.moltsets.com > API keys. Without it,
 //                       "find" uses web search and there are no contact details.
+//   FREE_IDEA_DAILY_LIMIT  optional, free ideas a day across everyone, defaults to 40
 //   ANTHROPIC_MODEL     optional, defaults to claude-sonnet-5-5
 //   AI_DAILY_LIMIT      optional, calls per person per day, defaults to 150
 //   ALLOWED_ORIGIN      optional, e.g. https://you.github.io, defaults to *
@@ -494,6 +497,93 @@ async function countCall(userId: string): Promise<boolean> {
   return (await res.json()) === true;
 }
 
+// Reads everything we can about an agency before Claude writes the summary.
+async function gatherBrief(data: Any, user: User): Promise<{ error?: Response; read: Material | null; warning: string }> {
+  const none = { read: null, warning: '' };
+  const notes = s(data.notes, 8000).trim(), hasUrl = !!s(data.url).trim();
+  if (!hasUrl && notes.length < 20) return { ...none, error: fail(400, 'bad_url', 'Enter your website, or tell us a little about your agency.') };
+  if (hasUrl && !safeUrl(data.url)) return { ...none, error: fail(400, 'bad_url', 'Enter your website address, like youragency.com.') };
+  data.material = ''; data.domain = domainOf(data.url); data.email = user.email ?? '';
+  const [page, facts] = await Promise.allSettled([hasUrl ? readMaterial(data.url, 5) : Promise.resolve(null), companyFacts(data.domain)]);
+  data.facts = facts.status === 'fulfilled' ? facts.value : null;
+  if (page.status === 'fulfilled') { data.material = page.value?.text ?? ''; return { read: page.value, warning: '' }; }
+  const e = page.reason as Error & { code?: string };
+  if (e.code !== 'site_unreadable') throw e;
+  // The web search and any notes can still do the job; say what happened.
+  return { read: null, warning: `We couldn't read your website directly (${e.message.replace(/\.$/, '').toLowerCase()}), so this comes from ${notes ? 'your notes and ' : ''}what we found elsewhere. Check it closely.` };
+}
+// Proof only counts if its source is a page we read or a search result.
+function finishBrief(result: Any, data: Any, read: Material | null, searched: Set<string>, warning: string): Any {
+  const known = (url: unknown) => { const d = domainOf(url); return !!d && (searched.has(d) || !!read?.pages.some((p) => domainOf(p.url) === d)); };
+  return { ...result, warning, url: read?.url ?? (data.domain ? `https://${data.domain}` : ''),
+    brief: { ...result.brief, proof: result.brief.proof.filter((x: Any) => known(x.source)), pages: read?.pages ?? [], facts: data.facts, researchedAt: new Date().toISOString() } };
+}
+
+// ---------- the one free idea ----------
+
+async function claimFree(userId: string, step: 'brief' | 'idea'): Promise<Response | null> {
+  const answer = await rest('rpc/claim_free_idea', { method: 'POST', body: JSON.stringify({ p_user: userId, p_step: step, p_daily: Number(Deno.env.get('FREE_IDEA_DAILY_LIMIT') || 40) }) });
+  if (answer === 'ok') return null;
+  if (answer === 'used') return fail(409, 'free_used', "You've had your free idea. It's saved for you here.");
+  if (answer === 'busy') return fail(429, 'free_busy', "We've given away all of today's free ideas. Come back tomorrow and yours will be waiting.");
+  return fail(429, 'free_tries', "We tried a few times and couldn't get this right. Tyler has your request and will be in touch.");
+}
+
+async function freeBrief(user: User, data: Any): Promise<Response> {
+  const deadline = Date.now() + TIME_BUDGET;
+  const row = (await rest(`free_ideas?user_id=eq.${user.id}&select=*`))?.[0];
+  if (row?.done_at) return fail(409, 'free_used', "You've had your free idea. It's saved for you here.");
+  const got = await gatherBrief(data, user);
+  if (got.error) return got.error;
+  const no = await claimFree(user.id, 'brief');
+  if (no) return no;
+  const { text, searchedDomains } = await askClaude(buildPrompt('brief', data)!.prompt, { deadline, maxTokens: 4500, ...(data.domain ? { webSearches: 2 } : {}) });
+  const shaped = shape('brief', parseJson(text));
+  if (!shaped) return fail(422, 'site_unreadable', "We couldn't learn enough from that. Add a few sentences about your agency and try again.");
+  const r = finishBrief(shaped, data, got.read, searchedDomains, got.warning);
+  const first = r.brief.customerTypes[0], answers: Any = { ...r.answers, ...(first?.ideal ? { ideal: first.ideal } : {}), proof: r.brief.proof.map((x: Any) => x.claim).join('\n') };
+  const drafted = Object.fromEntries(Object.entries(answers).filter(([, v]) => v).map(([k]) => [k, true]));
+  // Saved as a normal workspace, so everything is already there if they join.
+  const fields = { name: (answers.agency || data.domain || 'My agency').slice(0, 120), brief: r.brief,
+    intake: { ...answers, website: r.url, brainDump: s(data.notes, 8000), focus: first?.name ?? '', _drafted: drafted, _checked: false } };
+  const kept = row?.workspace_id ? await rest(`workspaces?id=eq.${row.workspace_id}&user_id=eq.${user.id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(fields) }) : null;
+  const w = kept?.[0] ?? (await rest('workspaces', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify([{ ...fields, user_id: user.id }]) }))[0];
+  await rest(`free_ideas?user_id=eq.${user.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ workspace_id: w.id }) });
+  return reply(200, { result: { workspace: w, warning: r.warning } });
+}
+
+// How many people fit, and what a few of them do. Never who they are.
+async function matchCount(w: Any, deadline: number): Promise<Any | null> {
+  if (!moltsetsOn()) return null;
+  try {
+    const t = await targetingFor(w, deadline);
+    const r = await moltsets('search_people', { title: t.titles, country: list(t.countries).length ? t.countries : ['United States'], limit: 3,
+      ...(list(t.sizes).length ? { employee_range: t.sizes } : {}), ...(list(t.states).length ? { state: t.states } : {}), ...(list(t.industries).length ? { industry: t.industries } : {}) });
+    const total = Math.max(0, Math.round(Number(r?.total) || 0));
+    const sample = rowsOf(r).filter((p) => p?.title).slice(0, 3).map((p) => ({ role: s(p.title, 80), industry: s(list(p.company?.linkedin_industry)[0] || p.company?.industry, 80), place: s(p.state || p.country, 60) }));
+    return total ? { total, sample, summary: t.summary } : null;
+  } catch (e) { console.warn('No match count:', (e as Error).message); return null; }
+}
+
+async function freeIdea(user: User): Promise<Response> {
+  const deadline = Date.now() + TIME_BUDGET;
+  const row = (await rest(`free_ideas?user_id=eq.${user.id}&select=*`))?.[0];
+  if (row?.done_at) return fail(409, 'free_used', "You've had your free idea. It's saved for you here.");
+  const w = row?.workspace_id ? (await rest(`workspaces?id=eq.${row.workspace_id}&user_id=eq.${user.id}&select=id,intake,brief,targeting`))?.[0] : null;
+  if (!w) return fail(400, 'no_workspace', 'Start with your website first.');
+  const no = await claimFree(user.id, 'idea');
+  if (no) return no;
+  const [idea, matches] = await Promise.all([
+    askClaude(buildPrompt('plays', { intake: w.intake, brief: w.brief, count: 1 })!.prompt, { deadline, maxTokens: 2500 }),
+    matchCount(w, deadline),
+  ]);
+  const plays = shape('plays', parseJson(idea.text))?.slice(0, 1);
+  if (!plays?.length) return fail(502, 'bad_output', 'The answer came back in the wrong shape. Try again.');
+  await rest(`workspaces?id=eq.${w.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ plays }) });
+  await rest(`free_ideas?user_id=eq.${user.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ matches, done_at: new Date().toISOString() }) });
+  return reply(200, { result: { idea: plays[0], matches } });
+}
+
 export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors() });
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Use POST.');
@@ -501,18 +591,24 @@ export async function handler(req: Request): Promise<Response> {
     const user = await signedInUser(req);
     if (!user) return fail(401, 'not_signed_in', 'Sign in again, then retry.');
     const profile = await loadProfile(user.id);
+    let body: Any;
+    try { body = await req.json(); } catch { body = null; }
+    if (body && ['free_brief', 'free_idea'].includes(body.task)) {
+      if (!profile || profile.status === 'rejected') return fail(403, 'not_approved', "We can't open an account for you right now.");
+      if (hasAccess(profile)) return fail(400, 'has_access', 'You already have the full app. Open Setup to start.');
+      if (JSON.stringify(body).length > 20_000) return fail(413, 'too_large', 'That is too much text. Shorten your notes.');
+      return body.task === 'free_brief' ? await freeBrief(user, body.data ?? {}) : await freeIdea(user);
+    }
     if (!profile || profile.status !== 'approved') return fail(403, 'not_approved', 'Your account is waiting for approval.');
     if (!hasAccess(profile)) return fail(402, 'no_plan', 'Choose a plan to use the writing features.');
-
-    let body: Any;
-    try { body = await req.json(); } catch { return fail(400, 'bad_request', 'The request was not valid JSON.'); }
+    if (!body) return fail(400, 'bad_request', 'The request was not valid JSON.');
     if (JSON.stringify(body ?? {}).length > 100_000) return fail(413, 'too_large', 'That is too much text. Shorten the pasted material.');
     const task = String(body?.task ?? '');
     const data: Any = body?.data ?? {};
     if (task === 'status') return reply(200, { result: { people: moltsetsOn() } });
     if (task === 'find') return await findProspects(user.id, s(data.workspaceId, 64));
     if (task === 'people') return await peopleAt(user.id, s(data.workspaceId, 64), data.url);
-    if (!['brief', 'plays', 'polish', 'research', 'asset', 'recap'].includes(task)) return fail(400, 'unknown_task', 'Unknown task.');
+    if (!['brief', 'plays', 'polish', 'research', 'asset', 'recap', 'rewrite'].includes(task)) return fail(400, 'unknown_task', 'Unknown task.');
     if (task === 'polish' && !QUESTIONS[String(data.field)]) return fail(400, 'bad_request', 'That question cannot be improved here.');
     if (task === 'plays' && s(data.intake?.ideal).trim().length < 15 && !s(data.intake?.focus).trim()) return fail(400, 'no_ideal', 'Tell us who your ideal client is first. The ideas are built around them.');
 
@@ -521,20 +617,9 @@ export async function handler(req: Request): Promise<Response> {
     let warning = '';
     const opts: AskOptions = { deadline: started + TIME_BUDGET };
     if (task === 'brief') {
-      const notes = s(data.notes, 8000).trim();
-      const hasUrl = !!s(data.url).trim();
-      if (!hasUrl && notes.length < 20) return fail(400, 'bad_url', 'Enter your website, or tell us a little about your agency.');
-      if (hasUrl && !safeUrl(data.url)) return fail(400, 'bad_url', 'Enter your website address, like youragency.com.');
-      data.material = ''; data.domain = domainOf(data.url); data.email = user.email ?? '';
-      const [page, facts] = await Promise.allSettled([hasUrl ? readMaterial(data.url, 5) : Promise.resolve(null), companyFacts(data.domain)]);
-      data.facts = facts.status === 'fulfilled' ? facts.value : null;
-      if (page.status === 'fulfilled') { read = page.value; data.material = read?.text ?? ''; }
-      else {
-        const e = page.reason as Error & { code?: string };
-        if (e.code !== 'site_unreadable') throw e;
-        // The web search and any notes can still do the job; say what happened.
-        warning = `We couldn't read your website directly (${e.message.replace(/\.$/, '').toLowerCase()}), so this comes from ${notes ? 'your notes and ' : ''}what we found elsewhere. Check it closely.`;
-      }
+      const got = await gatherBrief(data, user);
+      if (got.error) return got.error;
+      read = got.read; warning = got.warning;
       if (data.domain) opts.webSearches = 3;
       opts.maxTokens = 5000;
     }
@@ -563,11 +648,10 @@ export async function handler(req: Request): Promise<Response> {
     // A claim only counts if its source is a page we read or a search result.
     const known = (url: unknown) => { const d = domainOf(url); return !!d && (searchedDomains.has(d) || !!read?.pages.some((p) => domainOf(p.url) === d)); };
     if (task === 'brief') {
-      result.brief.proof = result.brief.proof.filter((x: Any) => known(x.source));
-      result = { ...result, warning, url: read?.url ?? (data.domain ? `https://${data.domain}` : ''),
-        brief: { ...result.brief, pages: read?.pages ?? [], facts: data.facts, researchedAt: new Date().toISOString() } };
+      result = finishBrief(result, data, read, searchedDomains, warning);
     }
     if (task === 'plays') result = { plays: result };
+    if (task === 'rewrite' && data.channel !== 'email') result.subject = '';
     if (task === 'research') {
       if (result.enough && result.finding.signal && !known(result.finding.signal.url)) result.finding.signal = null;
       if (result.enough) result.finding.checked = quoteFound(result.finding.evidence, data.prospect.material);
