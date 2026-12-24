@@ -99,6 +99,11 @@ async function loadProfile(id: string): Promise<Profile | null> {
   return rows[0] ?? null;
 }
 
+// New people come with the plans that include them.
+function hasLeads(p: Profile): boolean {
+  return p.is_admin || p.comped || ['leads', 'coaching'].includes(p.plan ?? '');
+}
+
 function hasAccess(p: Profile): boolean {
   return p.status === 'approved' && (p.is_admin || p.comped || ['active', 'trialing'].includes(p.subscription_status ?? ''));
 }
@@ -114,7 +119,7 @@ async function readSite(raw: unknown): Promise<Site> {
         redirect: 'manual',
         signal: AbortSignal.timeout(12000),
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; ClientPipeline/1.0; +https://tylerp-253.github.io/client-pipeline-site/)',
+          'User-Agent': 'Mozilla/5.0 (compatible; PipelineReps/1.0; +https://pipelinereps.com/)',
           'Accept': 'text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8',
           'Accept-Language': 'en',
         },
@@ -606,6 +611,7 @@ export async function handler(req: Request): Promise<Response> {
     const task = String(body?.task ?? '');
     const data: Any = body?.data ?? {};
     if (task === 'status') return reply(200, { result: { people: moltsetsOn() } });
+    if ((task === 'find' || task === 'people') && !hasLeads(profile)) return fail(402, 'needs_leads', 'New people come with the Fill your list plan. You can switch any time from Billing.');
     if (task === 'find') return await findProspects(user.id, s(data.workspaceId, 64));
     if (task === 'people') return await peopleAt(user.id, s(data.workspaceId, 64), data.url);
     if (!['brief', 'plays', 'polish', 'research', 'asset', 'recap', 'rewrite'].includes(task)) return fail(400, 'unknown_task', 'Unknown task.');
@@ -639,7 +645,7 @@ export async function handler(req: Request): Promise<Response> {
     const { text, truncated, searchedDomains } = await askClaude(built.prompt, opts);
     if (!text) return fail(502, 'empty', 'Claude returned nothing. Try again with less material.');
     if (!built.json) return reply(200, { result: { text }, truncated });
-    let result = shape(task, parseJson(text));
+    let result = shape(task, parseJson(text), data);
     if (!result) {
       if (task === 'brief') return fail(422, 'site_unreadable', "We couldn't learn enough from that. Add a few sentences about your agency and try again.");
       if (task === 'polish') return fail(502, 'bad_output', "We couldn't improve that one. Try adding a few more words.");

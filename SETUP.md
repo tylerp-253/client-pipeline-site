@@ -5,7 +5,7 @@ This turns on the app at `/app/`: sign-in, one free idea per person, Stripe subs
 Placeholders in this guide:
 
 - `YOUR-PROJECT-REF`: the code in your Supabase project URL, e.g. `abcd1234efgh` in `https://abcd1234efgh.supabase.co`
-- `APP_URL`: `https://tylerp-253.github.io/client-pipeline-site/app/` (change it if you use your own domain)
+- `APP_URL`: `https://pipelinereps.com/app/`
 
 Keys go into the Supabase and Stripe dashboards yourself. Never paste a secret key into chat, email or this repository. The only two values that belong in the repository are the Supabase Project URL and **publishable** key, in `app/config.js`.
 
@@ -88,13 +88,14 @@ Changing access directly in SQL doesn't send the welcome email; use the Admin ta
 Keep the **Test mode** switch on for all of this.
 
 1. **Settings > Tax:** add your head office address. Checkout turns on Stripe Tax, and it won't open until this is saved. Stripe Tax only collects in places where you add a **registration**, so add one for each state or country where you're registered to collect.
-2. **Product catalog > Add product**, twice. Prices are tax exclusive (tax is added on top):
-   - "Pipeline Reps: The app", recurring, **$300 per month**, tax code `txcd_10103001` (SaaS, business use)
-   - "Pipeline Reps: App + coaching", recurring, **$1,500 per month**, tax code `txcd_20060045` (Training services, live virtual)
+2. **Product catalog > Add product**, three times. Prices are tax exclusive (tax is added on top):
+   - "Pipeline Reps: Work your list", recurring, **$300 per month**, tax code `txcd_10103001` (SaaS, business use)
+   - "Pipeline Reps: Fill your list", recurring, **$500 per month**, tax code `txcd_10103001`. On its price, set the **lookup key** to `pipeline_reps_leads`, which is how the app finds it
+   - "Pipeline Reps: Work it with me", recurring, **$1,500 per month**, tax code `txcd_20060045` (Training services, live virtual)
 
    Open each product and copy its **price ID** (starts `price_`).
 3. **Developers > API keys:** copy the **Secret key** (`sk_test_...`).
-4. **Settings > Billing > Customer portal:** activate it and allow customers to update payment methods, cancel, and switch between the two products.
+4. **Settings > Billing > Customer portal:** activate it and allow customers to update payment methods, cancel, and switch between the three products.
 5. **Developers > Webhooks > Add endpoint:**
    - URL: `https://YOUR-PROJECT-REF.supabase.co/functions/v1/stripe-webhook`
    - Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
@@ -114,10 +115,11 @@ In Supabase, **Edge Functions > Secrets**, add:
 | `MOLTSETS_API_KEY` | optional, from app.moltsets.com > **API keys**. Turns on people search: names, titles, LinkedIn and checked work emails. Without it, the weekly search finds companies from the web |
 | `STRIPE_SECRET_KEY` | `sk_test_...` |
 | `STRIPE_PRICE_APP` | the $300 price ID |
+| `STRIPE_PRICE_LEADS` | optional, the $500 price ID. Leave it out and the app finds the price by its lookup key |
 | `STRIPE_PRICE_COACHING` | the $1,500 price ID |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_...` |
 | `APP_URL` | `APP_URL` |
-| `ALLOWED_ORIGIN` | `https://tylerp-253.github.io` (optional, locks the functions to your site) |
+| `ALLOWED_ORIGIN` | `https://pipelinereps.com` (optional, locks the functions to your site) |
 | `AI_DAILY_LIMIT` | optional, defaults to `150` |
 | `FREE_IDEA_DAILY_LIMIT` | optional, defaults to `40`. How many free first ideas the app gives out per day, across everyone. Each person gets one, ever. |
 | `ANTHROPIC_MODEL` | optional, defaults to `claude-sonnet-5-5` |
@@ -159,7 +161,7 @@ Edit `app/config.js` and fill in the Project URL and publishable key from step 1
 
 1. Open `APP_URL` in a private window and sign up with a second email address. You should land on "See your first idea free", and me@tylerpigott.com should get a "New sign-up" email.
 2. In the private window, enter a website and press **Show me an idea**. You should get one idea, with buttons to start either plan.
-3. Press **Or run it with a coach** and pay with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC.
+3. Press **Do it with a group and a coach** and pay with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC.
 4. You come back to **Billing**, and within a few seconds it shows the plan. If it doesn't, check **Developers > Webhooks** in Stripe for a failed delivery, and **Edge Functions > stripe-webhook > Logs** in Supabase.
 5. In **Setup**, enter a website and press **Research my company**. Check what it learned, pick an idea, and press **Find my first prospects**. On one of them press **Write their outreach**, then **Make their one-pager**.
 6. In **Billing**, open **Manage billing** and cancel. The app should lock again and show the plans.

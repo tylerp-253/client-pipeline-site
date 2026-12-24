@@ -1,0 +1,7 @@
+# Files Cloudflare should not put on the public site.
+.assetsignore
+.wrangler
+README.md
+SETUP.md
+supabase
+wrangler.jsonc

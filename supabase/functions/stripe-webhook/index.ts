@@ -64,9 +64,12 @@ async function getSubscription(id: string): Promise<any> {
   return res.json();
 }
 
-function planFor(priceId: string | undefined): string | null {
+// deno-lint-ignore no-explicit-any
+function planFor(price: any): string | null {
+  const priceId = price?.id;
   if (priceId && priceId === Deno.env.get('STRIPE_PRICE_APP')) return 'app';
   if (priceId && priceId === Deno.env.get('STRIPE_PRICE_COACHING')) return 'coaching';
+  if (price?.lookup_key === 'pipeline_reps_leads' || (priceId && priceId === Deno.env.get('STRIPE_PRICE_LEADS'))) return 'leads';
   return null;
 }
 
@@ -78,7 +81,7 @@ async function syncSubscription(sub: any, userHint?: string | null): Promise<voi
     stripe_customer_id: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id,
     stripe_subscription_id: sub.id,
     subscription_status: sub.status,
-    plan: planFor(item?.price?.id),
+    plan: planFor(item?.price),
     current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
   };
   const userId = sub.metadata?.user_id || userHint;

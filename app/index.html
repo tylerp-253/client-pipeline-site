@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>if(/\.github\.io$/.test(location.hostname))location.replace("https://pipelinereps.com/app/"+location.search+location.hash)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#123A2B">
 <title>Pipeline Reps</title>
@@ -295,6 +296,8 @@ tbody tr:hover td{background:#FAFBFA}
 .plan.main .price small,.plan.main .muted{color:var(--ink)}
 .plan .plan-tag{align-self:flex-start}
 .plan ul{flex:1}
+.upsell{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;background:var(--manila);border-radius:var(--r);padding:20px 24px;width:100%}
+.upsell b{font-size:17px}.upsell p{font-size:15.5px}
 .price{font-family:var(--display);font-weight:800;font-size:40px;line-height:1;letter-spacing:-.02em}
 .price small{font-family:var(--text);font-weight:400;font-size:15px;color:var(--muted);letter-spacing:0}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 20px;font-size:15px}
@@ -513,7 +516,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:14
 /* ---------- wider screens ---------- */
 @media (min-width:640px){
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .plans{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plans{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
   .grid2{grid-template-columns:1fr 1fr}
   .prow{grid-template-columns:minmax(0,1fr) auto auto 52px;padding:14px 20px}
   .prow .pdue{grid-column:2;grid-row:1 / span 2;justify-self:end}

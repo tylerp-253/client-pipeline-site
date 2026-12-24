@@ -69,11 +69,16 @@ const STEPS = [
 const SUGGEST_WEEKLY = 25;
 const CHECKLIST = ['Kickoff call held', 'Targeting agreed and written down', 'Voice samples collected', 'Test batch of 5 reviewed together', 'Weekly review time booked'];
 const PLANS = [
-  { id: 'app', name: 'The app', cta: 'Start with the app', price: '$300', blurb: 'For agencies that want to run it themselves.',
-    items: ['Research on your agency, and value ideas made for your type of customer', 'Up to 25 best-fit prospects a week', 'A custom sequence for each one: emails, LinkedIn messages and a call opener', 'Finished one-pagers to send when they reply', 'A tracker for sent, replies and calls booked'] },
-  { id: 'coaching', name: 'App + coaching', cta: 'Start with coaching', price: '$1,500', blurb: 'For agencies that want a guide in their corner.', main: true,
-    items: ['Everything in the app', 'A 1:1 onboarding call to set your targeting and voice', 'Guided setup, with coach prompts and a kickoff recap', 'A weekly review of your prospects and drafts', 'Help responding to the replies you get'] },
+  { id: 'app', name: 'Work your list', cta: 'Start with my list', price: '$300', blurb: 'For agencies with contacts they never get around to.',
+    items: ['Your list in one place: past clients, old proposals, people who went quiet', 'An idea made for your type of customer', 'Emails, LinkedIn messages and a call opener written for each person', 'A finished one-pager to send when they say yes', 'A daily list of who to write to next'] },
+  { id: 'leads', name: 'Fill your list', cta: 'Start with new people', price: '$500', blurb: 'For agencies that need new people to talk to, too.', main: true, tag: 'New people included',
+    items: ['Everything in Work your list', 'Up to 25 new people a week who fit, and why they fit', "Their LinkedIn, and a checked work email when there's a good one", 'The right person to write to at companies you already know'] },
+  { id: 'coaching', name: 'Work it with me', cta: 'Join a group', price: '$1,500', blurb: 'For agencies that want Tyler and a small group in their corner.',
+    items: ['Everything in Fill your list', 'A 1:1 kickoff call to set your targeting and your voice', 'A weekly group call, with 10 agencies at most', 'Your real messages reviewed on the call', 'Help with the replies you get'] },
 ];
+// How you already know someone. It changes how we write to them.
+const KNOWS = [['', "We haven't met"], ['past_client', 'Past client'], ['proposal', 'We sent them a proposal'], ['talked', 'We talked, then it went quiet'], ['met', 'We met at an event or online'], ['partner', 'Friend or referral partner'], ['client', 'Current client']];
+const knowsLabel = (k) => (k ? KNOWS.find(([v]) => v === k)?.[1] || '' : '');
 const WEEK_TARGET = 15;
 
 let sb = null;
@@ -117,6 +122,8 @@ const assetOf = (w) => {
   return m ? { ...a, ...m } : null;
 };
 const ws = () => state.workspaces.find((w) => w.id === state.wsId) || null;
+// New people come with the plans that include them.
+const hasLeads = () => { const p = state.profile; return !!p && (p.is_admin || p.comped || ['leads', 'coaching'].includes(p.plan)); };
 const hasAccess = (p) => !!p && p.status === 'approved' && (p.is_admin || p.comped || ['active', 'trialing'].includes(p.subscription_status || ''));
 function field(id, label, control, hint) {
   return h('div', { class: 'col' }, h('label', { for: id, text: label }), control, hint ? h('p', { class: 'muted', text: hint }) : null);
@@ -295,7 +302,7 @@ async function ask(label, task, data, opts = {}) {
   } finally { busy(false); }
 }
 const promptData = (w, extra) => ({ intake: w.intake || {}, asset: w.asset || null, brief: w.brief || null, ...extra });
-const prospectData = (p) => ({ company: p.company, contact: p.contact, role: p.role, url: p.url, notes: p.notes, material: p.material, person: p.person || null });
+const prospectData = (p) => ({ company: p.company, contact: p.contact, role: p.role, url: p.url, notes: p.notes, material: p.material, person: p.person || null, knows: p.knows || '', history: p.history || '' });
 // "Acme Ops | Home" -> "Acme Ops"
 const nameFromTitle = (t) => str(t).split(/\s[|\u2013\u2014:-]\s|\s\|/)[0].trim().slice(0, 200);
 const domainOf = (u) => {
@@ -407,11 +414,13 @@ async function startCheckout(plan) {
     setNotice('Checkout did not open. Try again.');
   } catch (e) { setNotice(e.message); } finally { busy(false); }
 }
-async function openPortal() {
+// Opens Stripe on the page for changing plans.
+const switchPlan = () => openPortal('switch');
+async function openPortal(flow) {
   if (state.busy) return;
   busy(true, 'Opening billing...');
   try {
-    const out = await invoke('billing-portal');
+    const out = await invoke('billing-portal', flow === 'switch' ? { flow } : undefined);
     if (out?.url && /^https:\/\//.test(out.url)) { location.href = out.url; return; }
     setNotice('Billing did not open. Try again.');
   } catch (e) { setNotice(e.message); } finally { busy(false); }
@@ -697,9 +706,10 @@ function freeStart() {
 }
 // Everyone who hasn't paid lands here: their free idea first, then the plans.
 function viewFree() {
-  const idea = freeIdea(); if (idea && !state.showPlans) return viewFirstIdea(idea);
+  const idea = freeIdea(), past = !!state.profile?.subscription_status;
+  if (idea && !state.showPlans && !past) return viewFirstIdea(idea);
   // Past customers, and anyone whose free idea is used up, go straight to the plans.
-  if (state.showPlans || state.profile?.subscription_status || state.free?.done_at) return viewPlans(true);
+  if (state.showPlans || past || state.free?.done_at) return viewPlans(true);
   return h('div', { class: 'stack', style: 'width:100%;max-width:440px' }, freeStart(),
     h('p', { class: 'muted', style: 'text-align:center' }, 'Already sure? ', h('button', { type: 'button', class: 'linkish', onclick: () => { state.showPlans = true; render(); window.scrollTo(0, 0); } }, 'See the plans')));
 }
@@ -720,8 +730,9 @@ function viewFirstIdea(x) {
         h('section', { class: 'match' },
           h('h2', { text: m?.total ? countText(m.total) + (m.total === 1 ? ' person fits' : ' people fit') + ' this right now.' : "Next, we find the people who'd want this." }),
           m?.sample?.length ? h('ul', {}, m.sample.map((t) => h('li', { text: [t.role, t.industry, t.place].filter(Boolean).join(', ') }))) : h('p', { text: 'Up to 25 a week, with everything written for each one.' }),
-          h('button', { type: 'button', class: 'gold', onclick: () => startCheckout('app') }, 'Start writing to them, $300 a month'),
-          h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('coaching') }, 'Or run it with a coach, $1,500 a month'),
+          h('button', { type: 'button', class: 'gold', onclick: () => startCheckout('leads') }, 'Meet them and write to them, $500 a month'),
+          h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('app') }, 'Write to people I already know, $300 a month'),
+          h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('coaching') }, 'Do it with a group and a coach, $1,500 a month'),
           h('p', { class: 'fine', text: 'Renews every month until you cancel, which you can do any time in Billing. Plan to keep at it, because a little every day is what works.' })),
         w?.brief?.summary ? h('section', { class: 'learned' }, h('h2', { text: 'What we learned about you' }), h('p', { text: w.brief.summary })) : null,
         h('p', { class: 'faint', text: 'This is your one free idea. Your research is saved, so nothing starts over when you join.' }))));
@@ -732,7 +743,7 @@ function viewRejected() {
 }
 function planCard(pl, current) {
   return h('div', { class: 'plan' + (pl.main ? ' main' : '') },
-    pl.main ? h('span', { class: 'pill plan-tag', text: 'Includes 1:1 coaching' }) : null,
+    pl.main ? h('span', { class: 'pill plan-tag', text: pl.tag }) : null,
     h('h2', { text: pl.name }), h('p', { class: 'price' }, pl.price, ' ', h('small', { text: 'a month' })),
     h('p', { class: 'muted', text: pl.blurb }),
     h('ul', { class: 'ticks' }, pl.items.map((t) => h('li', { text: t }))),
@@ -744,7 +755,7 @@ function viewPlans(standalone) {
     return h('div', { class: 'auth-card' }, clerk(false), h('h1', { text: 'Confirming your payment' }),
       h('p', { text: 'Stripe has your payment. Your plan switches on here in a few seconds.' }));
   }
-  return h('div', { class: 'stack', style: 'width:100%;max-width:900px' },
+  return h('div', { class: 'stack', style: 'width:100%;max-width:1180px' },
     h('div', { class: 'col', style: 'gap:6px' },
       standalone ? h('p', { class: 'hand', text: 'Ready when you are.' }) : null,
       h('h1', { text: 'Choose your plan' }),
@@ -1084,18 +1095,22 @@ function viewSetupIdeas(w) {
   return box;
 }
 function viewSetupPeople(w) {
-  const i = w.intake, a = assetOf(w);
+  const i = w.intake, a = assetOf(w), leads = hasLeads();
   const done = () => { saveWs(w, { intake: { ...w.intake, _done: true, _checked: true } }); state.setup = { ...state.setup, step: null, returnTo: null }; };
+  const own = (mode) => { done(); go('prospects'); openAdd(mode); };
   return h('div', { class: 'sheet wizard' },
-    h('h1', { class: 'wiz', text: "Now let's find the right people" }),
-    h('p', { text: state.people ? 'We search for real decision makers who match, look for a checked work email and their LinkedIn, and rank them by fit. You choose who to write to.'
+    h('h1', { class: 'wiz', text: leads ? "Now let's find the right people" : 'Now bring the people you know' }),
+    h('p', { text: !leads ? 'Past clients, old proposals, people who went quiet, people you met once and liked. Start there. They already know your name, and we write to each one that way.'
+      : state.people ? 'We search for real decision makers who match, look for a checked work email and their LinkedIn, and rank them by fit. You choose who to write to.'
       : 'We search for companies who match and rank them by fit. You choose who to write to.' }),
     h('dl', { class: 'plan-lines' },
-      h('dt', { text: 'Looking for' }), h('dd', {}, h('span', { text: str(i.ideal) }), h('button', { type: 'button', class: 'linkish', onclick: () => goStep('brief') }, 'Change')),
+      h('dt', { text: leads ? 'Looking for' : 'Your best fit' }), h('dd', {}, h('span', { text: str(i.ideal) }), h('button', { type: 'button', class: 'linkish', onclick: () => goStep('brief') }, 'Change')),
       h('dt', { text: 'Leading with' }), h('dd', {}, h('b', { text: a?.name || '' }), h('button', { type: 'button', class: 'linkish', onclick: () => goStep('ideas') }, 'Change'))),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'primary', onclick: async () => { done(); go('prospects'); await findBestFits(); } }, 'Find my first prospects'),
-      h('button', { type: 'button', onclick: () => { done(); go('prospects'); openAdd('one'); } }, "I'll add my own")));
+      leads ? [h('button', { type: 'button', class: 'primary', onclick: async () => { done(); go('prospects'); await findBestFits(); } }, 'Find my first prospects'),
+        h('button', { type: 'button', onclick: () => own('csv') }, 'Bring people I know')]
+        : [h('button', { type: 'button', class: 'primary', onclick: () => own('csv') }, 'Bring my list'),
+          h('button', { type: 'button', onclick: () => own('one') }, 'Add one person')]));
 }
 const POLISH = ['sells', 'ideal', 'notFit', 'notice', 'giveaway', 'proof'];
 async function improveAnswer(w, k) {
@@ -1300,7 +1315,14 @@ function parseCsv(text) {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some(Boolean));
 }
+// Reads a CRM's own words for how you know someone.
+const readKnows = (v) => { const t = str(v).toLowerCase();
+  return !t ? '' : /past|former|old client|previous|churn|lapsed/.test(t) ? 'past_client' : /propos|quote|estimate/.test(t) ? 'proposal' : /partner|referr|friend/.test(t) ? 'partner'
+    : /\bmet\b|event|conference|network/.test(t) ? 'met' : /talked|spoke|went quiet|stalled/.test(t) ? 'talked' : /client|customer/.test(t) ? 'client' : ''; };
 const CSV_COLUMNS = {
+  knows: ['relationship', 'how we know them', 'how you know them', 'contact type', 'lead status', 'lifecycle stage', 'type'],
+  history: ['history', 'notes', 'note', 'last conversation', 'what happened', 'comments'],
+
   company: ['company', 'company name', 'companyname', 'organization', 'organisation', 'account', 'account name', 'business', 'business name'],
   url: ['website', 'url', 'domain', 'company website', 'company url', 'company domain', 'site', 'web', 'homepage', 'website url'],
   first: ['first name', 'firstname', 'first', 'contact first name', 'given name'],
@@ -1309,41 +1331,50 @@ const CSV_COLUMNS = {
   role: ['title', 'job title', 'role', 'position', 'job role'],
   linkedin: ['linkedin', 'linkedin url', 'linkedin profile', 'person linkedin url', 'contact linkedin', 'linkedin profile url'],
 };
+// One line per person with no headings: "Dana Okafor, dana@northlock.com", in any order.
+function loosePeople(rows) {
+  return rows.map((r) => { const line = r.join(' , '), email = line.match(/[^\s<>,;"]+@[^\s<>,;"]+\.[a-z]{2,}/i)?.[0] || '';
+    const rest = line.replace(email, '').split(/[,<>;]/).map((x) => x.trim()).filter(Boolean); return ['', '', '', rest[0] || '', email, '', '']; });
+}
 function csvProspects(text) {
-  const rows = parseCsv(text.replace(/^\ufeff/, ''));
-  if (rows.length < 2) return { error: 'That file needs a header row and at least one prospect.' };
+  let rows = parseCsv(text.replace(/^\ufeff/, ''));
+  if (!rows.length) return { error: 'There is nothing in there yet. Paste at least one person.' };
+  if (rows[0].some((x) => /\S+@\S+\.\S+/.test(x))) rows = [['company', 'website', 'first name', 'name', 'email', 'title', 'linkedin'], ...loosePeople(rows)];
+  if (rows.length < 2) return { error: 'We could not find anyone in that. Put one person on each line, with a name and an email.' };
   const head = rows[0].map((x) => x.toLowerCase().replace(/[_]+/g, ' ').trim());
-  const col = (k) => head.findIndex((x) => CSV_COLUMNS[k].includes(x));
-  const at = { company: col('company'), url: col('url'), first: col('first'), name: col('name'), email: col('email'), role: col('role'), linkedin: col('linkedin') };
-  if (at.company < 0 && at.url < 0) return { error: 'We could not find a Company or Website column. Name one of your columns "Company" or "Website".' };
-  const have = new Set(state.prospects.map((p) => domainOf(p.url)).filter(Boolean));
-  const seen = new Set(), out = []; let dupes = 0;
+  const at = Object.fromEntries(Object.keys(CSV_COLUMNS).map((k) => [k, head.findIndex((x) => CSV_COLUMNS[k].includes(x))]));
+  if (at.company < 0 && at.url < 0 && at.email < 0) return { error: 'We could not find any emails or websites in that. Put one person on each line with their email, or name one of your columns "Email", "Website" or "Company".' };
+  const have = new Set(state.prospects.map((p) => domainOf(p.url)).filter(Boolean)), mails = new Set(state.prospects.map((p) => str(p.email).toLowerCase()).filter(Boolean));
+  const seen = new Set(), out = []; let dupes = 0, skipped = 0;
   for (const r of rows.slice(1)) {
     const get = (k) => (at[k] >= 0 ? str(r[at[k]]).trim() : '');
-    const url = get('url'), d = domainOf(url);
-    const company = get('company') || d;
-    if (!company) continue;
-    const key = d || company.toLowerCase();
-    if ((d && have.has(d)) || seen.has(key)) { dupes++; continue; }
+    const email = isEmail(get('email')) ? get('email') : '', host = email.split('@')[1] || '';
+    // A work email tells us the company, so a name and an email are enough.
+    const url = get('url') || (host && !FREE_MAIL.test(host) ? host : ''), d = domainOf(url);
+    const contact = get('first') || get('name').split(/\s+/)[0] || '';
+    const company = get('company') || d || get('name') || email;
+    if (!company) { skipped++; continue; }
+    // Two people at one company are two people. Without an email we can't tell, so we keep one.
+    const key = email ? email.toLowerCase() : d || company.toLowerCase();
+    if (seen.has(key) || (email ? mails.has(key) : d && have.has(d))) { dupes++; continue; }
     seen.add(key);
-    const email = isEmail(get('email')) ? get('email') : '';
-    out.push({ company: company.slice(0, 200), url: d ? (/^https?:\/\//i.test(url) ? url : 'https://' + url).slice(0, 500) : '',
-      contact: (get('first') || get('name').split(/\s+/)[0] || '').slice(0, 200), email: email.slice(0, 320), role: get('role').slice(0, 200), linkedin: profileUrl(get('linkedin')) });
+    out.push({ company: company.slice(0, 200), url: d ? (/^https?:\/\//i.test(url) ? url : 'https://' + url).slice(0, 500) : '', contact: contact.slice(0, 200), email: email.slice(0, 320), role: get('role').slice(0, 200),
+      linkedin: profileUrl(get('linkedin')), knows: readKnows(get('knows')), history: get('history').slice(0, 1000), ...(get('name').includes(' ') ? { person: { name: get('name').slice(0, 200) } } : {}) });
   }
-  return { rows: out.slice(0, 300), dupes, cut: Math.max(0, out.length - 300) };
+  return { rows: out.slice(0, 300), dupes, skipped, cut: Math.max(0, out.length - 300) };
 }
 async function importRows(w, rows) {
-  busy(true, 'Importing ' + rows.length + ' prospects...');
+  busy(true, 'Adding ' + rows.length + (rows.length === 1 ? ' person...' : ' people...'));
   try {
     const added = [];
     for (let n = 0; n < rows.length; n += 100) {
-      const { data, error } = await sb.from('prospects').insert(rows.slice(n, n + 100).map((r) => ({ ...r, workspace_id: w.id, source: 'import' }))).select();
+      const { data, error } = await sb.from('prospects').insert(rows.slice(n, n + 100).map((r) => ({ person: null, ...r, workspace_id: w.id, source: 'import' }))).select();
       if (error) throw error;
       added.push(...data);
     }
     state.prospects = [...added.reverse(), ...state.prospects];
     state.csv = null;
-    setNotice('Imported ' + added.length + ' prospects. Open one and press "Write their outreach" to start.', 'success');
+    setNotice('Added ' + added.length + (added.length === 1 ? ' person' : ' people') + '. Open one and press "Write their outreach" to start.', 'success');
   } catch (e) { saveFailed(e); } finally { busy(false); render(); }
 }
 
@@ -1352,7 +1383,8 @@ async function importRows(w, rows) {
 const NEW_A_DAY = 3; // new people started a day: 15 a week, steady, instead of all at once
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 const homeView = () => { const w = ws(); return w && (w.intake?._done || state.prospects.some((p) => sequenceOf(p).length)) ? 'today' : 'setup'; };
-const fitOrder = (a, b) => (b.fit_score ?? 0) - (a.fit_score ?? 0);
+// People who already know you come first, then the closest fits.
+const fitOrder = (a, b) => Number(!!b.knows) - Number(!!a.knows) || (b.fit_score ?? 0) - (a.fit_score ?? 0);
 function todayQueue() {
   const now = new Date(), done = [], due = [], fresh = [];
   let started = 0;
@@ -1429,17 +1461,22 @@ function todayEmpty(w) {
   const [text, label, fn] = !ready ? ['Set up your company and pick an idea. Then this is where you find out who to write to each day.', 'Go to Setup', () => { state.setup = null; go('setup'); }]
     : waiting ? ['You have ' + waiting + (waiting === 1 ? ' person' : ' people') + ' worth a look. Pick one, and their messages land here.', 'See who we found', () => go('prospects')]
     : unwritten ? ['You have ' + unwritten + ' saved ' + (unwritten === 1 ? 'prospect' : 'prospects') + ' to write to. Open one, and we write the whole sequence.', 'Go to prospects', () => go('prospects')]
+    : !hasLeads() ? ['Start with people who already know you: past clients, old proposals, anyone who went quiet. We write to each one, and this list tells you who is next every day.', 'Bring my list', () => { go('prospects'); openAdd('csv'); }]
     : ['Find a few people who fit. We write to each one, and this list tells you who is next every day.', 'Find my prospects', () => { go('prospects'); findBestFits(); }];
   return h('div', { class: 't-empty' }, clerk(true), h('h2', { text: "Let's fill your list" }), h('p', { text }), h('button', { type: 'button', class: 'primary big', onclick: fn }, label));
 }
 // How many people are lined up for tomorrow and after, so the list never runs dry unnoticed.
 const linedUp = () => state.prospects.filter((p) => p.status !== 'Suggested' && !FINISHED.includes(p.status) && sequenceOf(p).some((t) => !t.sentAt)).length;
+// For the plan without new people, once their own list is running low.
+const upsell = () => h('div', { class: 'upsell' }, h('div', {}, h('b', { text: 'Running out of people you know?' }), h('p', { text: 'Fill your list adds up to 25 new people a week who fit, for $500 a month.' })),
+  h('button', { type: 'button', onclick: switchPlan }, 'Switch to Fill your list'));
 function todayDone(w) {
   const up = linedUp(), next = state.prospects.map(nextTouch).filter((x) => x && !x.now).sort((a, b) => a.due - b.due)[0];
   const low = up < 5;
   return h('div', { class: 't-empty' }, clerk(true), h('h2', { text: low ? 'Keep it steady' : 'Go do the work you love' }),
     h('p', { text: (next ? 'Your next message is due ' + fmtDate(next.due) + '. ' : '') + (low ? (up ? 'Only ' + up + (up === 1 ? ' person is' : ' people are') + ' still lined up' : 'Nobody else is lined up') + ', so add a few more now and tomorrow takes care of itself.' : up + ' people are lined up, and we will have the next ones ready for you.') }),
-    low ? h('button', { type: 'button', class: 'primary big', onclick: () => { go('prospects'); if (!waitingCount() && assetOf(w)) findBestFits(); } }, waitingCount() ? 'See who we found' : 'Find more prospects') : null);
+    low ? h('button', { type: 'button', class: 'primary big', onclick: () => { go('prospects'); if (!hasLeads()) openAdd('csv'); else if (!waitingCount() && assetOf(w)) findBestFits(); } }, waitingCount() ? 'See who we found' : hasLeads() ? 'Find more prospects' : 'Add more people') : null,
+    low && !hasLeads() ? upsell() : null);
 }
 function todayItem(x) {
   const { p, n } = x, seq = sequenceOf(p), t = seq[n], f = p.finding || {}, link = profileUrl(p.linkedin), name = p.contact || p.company;
@@ -1452,7 +1489,7 @@ function todayItem(x) {
   const saveSeq = (at, fields) => saveProspect(p, { sequence: sequenceOf(p).map((o, i) => (i === at ? { ...o, ...fields } : o)) });
   const nowAt = seq.findIndex((o) => !o.sentAt);
   return h('div', { class: 't-item' },
-    h('header', { class: 't-who' }, h('div', {}, h('h2', { text: fullName(p) }), h('p', { text: [p.role, p.contact ? p.company : ''].filter(Boolean).join(', ') || domainOf(p.url) })),
+    h('header', { class: 't-who' }, h('div', {}, h('h2', { text: fullName(p) }), h('p', { text: ([p.role, p.contact ? p.company : ''].filter(Boolean).join(', ') || domainOf(p.url)) + (p.knows ? '. ' + knowsLabel(p.knows) + '.' : '') })),
       h('div', { class: 'row' }, link ? outLink(link, 'LinkedIn', 'linkedin') : null, /^https?:\/\//.test(str(p.url)) ? outLink(p.url, 'Website', 'external') : null,
         h('button', { type: 'button', class: 'small', onclick: () => { go('prospects'); openProspect(p.id); } }, 'Open their file'),
         sentOnes.length ? h('button', { type: 'button', class: 'small', onclick: () => { saveProspect(p, { status: 'Replied' }); state.todayKey = null; setNotice('Great news. The rest of ' + name + "'s messages are off your list.", 'success'); render(); } }, 'They replied') : null)),
@@ -1475,7 +1512,7 @@ function openAdd(mode) { state.sheet = 'add'; state.addMode = mode || 'one'; sta
 function openProspect(id) { state.toasts = []; state.open = id; state.confirm = null; state.touch = null; state.picks = null; state.focusDrawer = true; render(); }
 
 function viewProspects(w) {
-  const a = assetOf(w), out = h('div', { class: 'stack' });
+  const a = assetOf(w), out = h('div', { class: 'stack' }), leads = hasLeads();
   const hasIdeal = str(w.intake?.ideal).trim().length >= 15;
   const used = suggestedThisWeek(), left = Math.max(0, SUGGEST_WEEKLY - used);
   const list = state.prospects.filter(inPipeline);
@@ -1484,23 +1521,24 @@ function viewProspects(w) {
     title: !hasIdeal ? 'Describe your ideal client in Setup first' : !left ? "You've used this week's " + SUGGEST_WEEKLY : null }, used ? 'Find more prospects' : 'Find my prospects');
   out.appendChild(pageHead('Prospects',
     a ? h('p', {}, 'Leading with ', h('b', { text: a.name }), '. ' + addedThisWeek() + ' added this week, aim for ' + WEEK_TARGET + '.') : 'Finish setup first, so the outreach fits what you sell.',
-    h('button', { type: 'button', onclick: () => openAdd('one') }, icon('plus'), 'Add prospects'), findBtn));
+    leads ? [h('button', { type: 'button', onclick: () => openAdd('one') }, icon('plus'), 'Add prospects'), findBtn]
+      : [h('button', { type: 'button', onclick: () => openAdd('one') }, icon('plus'), 'Add one'), h('button', { type: 'button', class: 'primary', onclick: () => openAdd('csv') }, 'Bring my list')]));
   if (!a) out.appendChild(h('div', { class: 'nudge row between' }, h('span', { text: 'You have not picked what to lead with yet. Every message is built around it.' }),
     h('button', { type: 'button', class: 'small', onclick: () => { state.setup = null; go('setup'); } }, 'Go to Setup')));
 
   if (state.people === false && state.profile?.is_admin) out.appendChild(h('p', { class: 'nudge' }, h('b', { text: 'Only you can see this: ' }), 'people search is off, so we find companies but not names or emails. Add MOLTSETS_API_KEY to your Supabase secrets to turn it on.'));
   if (sug.length) out.appendChild(reviewPanel(sug, used));
-  else if (used) out.appendChild(h('p', { class: 'faint', text: used + ' of ' + SUGGEST_WEEKLY + ' suggestions used this week.' + (left ? '' : " More open up as this week's age out.") }));
+  else if (used && leads) out.appendChild(h('p', { class: 'faint', text: used + ' of ' + SUGGEST_WEEKLY + ' suggestions used this week.' + (left ? '' : " More open up as this week's age out.") }));
 
   if (!list.length && !sug.length) {
     out.appendChild(h('div', { class: 'sheet' }, h('div', { class: 'empty' }, clerk(true),
       h('h2', { text: 'Your pipeline starts here' }),
-      h('p', { class: 'muted', style: 'font-size:15px', text: hasIdeal ? "Let us find this week's best-fit prospects, add one by their website, or bring a list you already have."
+      h('p', { class: 'muted', style: 'font-size:15px', text: !leads ? 'Start with people who already know you: past clients, old proposals, people who went quiet. Bring a list, or add them one at a time.' : hasIdeal ? "Let us find this week's best-fit prospects, add one by their website, or bring a list you already have."
         : 'Add a prospect by its website or import a list. Finish your ideal client in Setup and the app can find best fits for you too.' }),
       h('div', { class: 'row', style: 'justify-content:center' },
-        hasIdeal ? h('button', { type: 'button', class: 'primary', disabled: !left, onclick: findBestFits }, 'Find my prospects') : null,
-        h('button', { type: 'button', onclick: () => openAdd('one') }, 'Add one'),
-        h('button', { type: 'button', onclick: () => openAdd('csv') }, icon('upload'), 'Import a list')))));
+        hasIdeal && leads ? h('button', { type: 'button', class: 'primary', disabled: !left, onclick: findBestFits }, 'Find my prospects') : null,
+        h('button', { type: 'button', class: leads ? '' : 'primary', onclick: () => openAdd('csv') }, icon('upload'), 'Bring my list'),
+        h('button', { type: 'button', onclick: () => openAdd('one') }, 'Add one')))));
     return out;
   }
   if (!list.length) return out;
@@ -1523,13 +1561,14 @@ function viewProspects(w) {
       search),
     shown.length ? h('div', { class: 'plist' }, shown.map(prospectRow))
       : h('div', { class: 'empty' }, h('p', { class: 'muted', text: 'No prospects match. Try another filter or search.' }))));
+  if (!leads && !list.some((p) => p.status === 'New')) out.appendChild(upsell());
   return out;
 }
 function prospectRow(p) {
   const next = nextTouch(p);
   return h('button', { type: 'button', class: 'prow phead', 'aria-current': String(state.open === p.id), onclick: () => openProspect(p.id) },
     h('span', { class: 'pname', text: p.company }),
-    h('span', { class: 'psub', text: [[p.contact, p.role].filter(Boolean).join(', '), domainOf(p.url)].filter(Boolean).join('  |  ') || 'No contact yet' }),
+    h('span', { class: 'psub', text: [[p.contact, p.role].filter(Boolean).join(', '), knowsLabel(p.knows), domainOf(p.url)].filter(Boolean).join('  |  ') || 'No contact yet' }),
     next ? h('span', { class: 'pdue' }, h('span', { class: 'due' + (next.now ? ' now' : ''), text: next.name + (next.now ? ' due' : ' ' + fmtDate(next.due)) })) : null,
     h('span', { class: 'pmeta' }, p.fit_score != null ? h('span', { class: 'score', title: 'Fit with your ideal client', text: 'Fit ' + p.fit_score }) : null, chip(p.status)),
     h('span', { class: 'pdate', text: fmtDate(p.created_at) }));
@@ -1571,32 +1610,35 @@ function addDialog(w) {
   const mode = state.addMode === 'csv' ? 'csv' : 'one';
   const body = h('div', { class: 'dialog-body' },
     h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Ways to add prospects', style: 'align-self:flex-start' },
-      [['one', 'Add one'], ['csv', 'Import list']].map(([m, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(mode === m), 'aria-pressed': String(mode === m),
+      [['one', 'Add one'], ['csv', 'Bring a list']].map(([m, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(mode === m), 'aria-pressed': String(mode === m),
         onclick: () => { state.addMode = m; render(); } }, label))));
   if (mode === 'one') addOneForm(w, a, body); else importForm(w, body);
   return h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'add-title' },
-    h('div', { class: 'dialog-head' }, h('h2', { id: 'add-title', text: 'Add prospects' }),
+    h('div', { class: 'dialog-head' }, h('h2', { id: 'add-title', text: 'Add people' }),
       h('button', { type: 'button', class: 'quiet icon-only', 'data-close': '', 'aria-label': 'Close', onclick: closeOverlay }, icon('close'))),
     body);
 }
 function addOneForm(w, a, box) {
-  const d = { url: '', company: '', contact: '', email: '', role: '', linkedin: '', material: '' };
+  const d = { url: '', company: '', contact: '', email: '', role: '', linkedin: '', material: '', knows: '', history: '' };
   const mk = (k, type, ph, area) => {
     const el = area ? h('textarea', { id: 'np-' + k, class: 'big', placeholder: ph }) : h('input', { type, id: 'np-' + k, placeholder: ph, autocomplete: 'off' });
     el.addEventListener('input', () => { d[k] = el.value; });
     return el;
   };
   const save = async (draft) => {
+    const host = isEmail(d.email) ? d.email.trim().split('@')[1] : '';
+    if (!d.url.trim() && host && !FREE_MAIL.test(host)) d.url = host; // a work email tells us the company
     const dom = domainOf(d.url);
     if (!dom && !d.company.trim()) { $('np-url').focus(); setNotice('Add their website, or at least a company name.', 'error'); return; }
     if (d.email.trim() && !isEmail(d.email)) { $('np-email').focus(); setNotice('That email address does not look right.', 'error'); return; }
     if (d.linkedin.trim() && !profileUrl(d.linkedin)) { $('np-linkedin').focus(); setNotice('That LinkedIn link does not look right. It should be linkedin.com/in/ and their name.', 'error'); return; }
-    const dup = dom && state.prospects.find((p) => domainOf(p.url) === dom);
+    const mail = d.email.trim().toLowerCase();
+    const dup = state.prospects.find((p) => (mail && p.email ? str(p.email).toLowerCase() === mail : dom && domainOf(p.url) === dom));
     if (dup) { state.sheet = null; openProspect(dup.id); setNotice(dup.company + ' is already in your list, so we opened it.', 'info'); return; }
     busy(true, 'Saving...');
     const { data, error } = await sb.from('prospects').insert({
       workspace_id: w.id, company: (d.company.trim() || dom).slice(0, 200), contact: d.contact.trim(), role: d.role.trim(), email: d.email.trim(), linkedin: profileUrl(d.linkedin),
-      url: dom ? (/^https?:\/\//i.test(d.url.trim()) ? d.url.trim() : 'https://' + d.url.trim()).slice(0, 500) : '', material: d.material.slice(0, 20000), source: 'manual',
+      url: dom ? (/^https?:\/\//i.test(d.url.trim()) ? d.url.trim() : 'https://' + d.url.trim()).slice(0, 500) : '', material: d.material.slice(0, 20000), knows: d.knows, history: d.knows ? d.history.trim().slice(0, 1000) : '', source: 'manual',
     }).select().single();
     busy(false);
     if (error) { saveFailed(error); return; }
@@ -1612,6 +1654,10 @@ function addOneForm(w, a, box) {
     field('np-email', 'Contact email', mk('email', 'email', 'name@theircompany.com')),
     field('np-role', 'Role (optional)', mk('role', 'text', 'Owner, head of marketing...')),
     field('np-linkedin', 'Their LinkedIn (optional)', mk('linkedin', 'url', 'linkedin.com/in/...'))));
+  const past = field('np-history', 'What happened last time? (optional)', mk('history', '', 'We rebuilt their homepage in 2024. They were happy, then went quiet.', true), 'We only use what you write here. We never make up a shared memory.');
+  past.hidden = true;
+  box.appendChild(field('np-knows', 'How do you know them?', h('select', { id: 'np-knows', onchange: (e) => { d.knows = e.target.value; past.hidden = !d.knows; } }, KNOWS.map(([v, t]) => h('option', { value: v, text: t })))));
+  box.appendChild(past);
   box.appendChild(h('details', {}, h('summary', { text: 'Paste their material instead' }),
     h('p', { class: 'muted', text: (a || ASSETS[0]).paste + ' Use this when their site blocks readers or you have better material.' }),
     mk('material', '', 'Paste it here', true)));
@@ -1620,28 +1666,35 @@ function addOneForm(w, a, box) {
     h('button', { type: 'button', onclick: () => save(false) }, 'Just save')));
 }
 function importForm(w, box) {
-  box.appendChild(h('p', { class: 'muted', text: 'Upload a CSV from your CRM or a list you already have. We look for these columns: Company, Website, First name, Email, Title and LinkedIn. Up to 300 at a time, and we skip any you already have.' }));
-  const input = h('input', { type: 'file', id: 'csv-file', accept: '.csv,text/csv,text/plain' });
-  input.addEventListener('change', async () => {
-    const file = input.files?.[0]; if (!file) return;
-    if (file.size > 3_000_000) { setNotice('That file is too big. Split it into files under 3 MB.', 'error'); return; }
-    const parsed = csvProspects(await file.text());
-    if (parsed.error) { setNotice(parsed.error, 'error'); state.csv = null; } else state.csv = { name: file.name, ...parsed };
-    render();
-  });
-  box.appendChild(field('csv-file', 'Your CSV file', input));
+  const read = (text, name) => { const parsed = csvProspects(text); if (parsed.error) { setNotice(parsed.error, 'error'); state.csv = null; } else { setNotice(''); state.csv = { name, knows: '', ...parsed }; } render(); };
+  const c0 = state.csv;
+  if (!c0) {
+    box.appendChild(h('p', { class: 'muted', text: 'Past clients, old proposals, people who went quiet. A name and a work email are enough. Up to 300 at a time, and we skip anyone you already have.' }));
+    const paste = h('textarea', { id: 'csv-paste', class: 'big', placeholder: 'Dana Okafor, dana@northlock.com\nMarcus Hale, marcus@sentryridge.com' });
+    box.appendChild(field('csv-paste', 'Paste names and emails, or rows from a spreadsheet', paste));
+    box.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => read(paste.value, 'what you pasted') }, 'Check my list')));
+    const input = h('input', { type: 'file', id: 'csv-file', accept: '.csv,text/csv,text/plain' });
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0]; if (!file) return;
+      if (file.size > 3_000_000) { setNotice('That file is too big. Split it into files under 3 MB.', 'error'); return; }
+      read(await file.text(), file.name);
+    });
+    box.appendChild(field('csv-file', 'Or upload a CSV from your CRM', input, 'We look for Company, Website, Name, Email, Title, LinkedIn, Relationship and Notes.'));
+  }
   const c = state.csv;
   if (c) {
     const withSite = c.rows.filter((r) => r.url).length, withEmail = c.rows.filter((r) => r.email).length;
     box.appendChild(h('div', { class: 'block soft' },
-      h('p', {}, h('b', { text: c.rows.length + ' new prospects' }), ' in ' + c.name + '. ' + withSite + ' have a website and ' + withEmail + ' have an email.' +
+      h('p', {}, h('b', { text: c.rows.length + (c.rows.length === 1 ? ' new person' : ' new people') }), ' in ' + c.name + '. ' + withSite + ' have a website and ' + withEmail + ' have an email.' +
         (c.dupes ? ' Skipping ' + c.dupes + ' you already have or that repeat.' : '') + (c.cut ? ' Only the first 300 will be imported.' : '')),
       withSite < c.rows.length ? h('p', { class: 'muted', text: 'Prospects without a website need material pasted in before we can write to them.' }) : null,
       c.rows.length ? h('div', { class: 'tablebox', style: 'background:var(--sheet);border-radius:var(--r-sm)' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Company', 'Website', 'Contact', 'Email'].map((t) => h('th', { text: t })))),
         h('tbody', {}, c.rows.slice(0, 5).map((r) => h('tr', {}, h('td', { text: r.company }), h('td', { text: domainOf(r.url) }), h('td', { text: r.contact }), h('td', { text: r.email })))))) : null,
+      c.rows.length ? field('csv-knows', 'How do you know them?', h('select', { id: 'csv-knows', onchange: (e) => { c.knows = e.target.value; } }, KNOWS.map(([v, t]) => h('option', { value: v, selected: v === c.knows, text: t }))),
+        (c.rows.some((r) => r.knows) ? 'We read this from your file for ' + c.rows.filter((r) => r.knows).length + '. This covers the rest. ' : '') + 'You can change it for each person later.') : null,
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'primary', disabled: !c.rows.length, onclick: () => { state.sheet = null; importRows(w, c.rows); } }, 'Import ' + c.rows.length + ' prospects'),
+        h('button', { type: 'button', class: 'primary', disabled: !c.rows.length, onclick: () => { state.sheet = null; importRows(w, c.rows.map((r) => ({ ...r, knows: r.knows || c.knows }))); } }, 'Add ' + c.rows.length + (c.rows.length === 1 ? ' person' : ' people')),
         h('button', { type: 'button', class: 'quiet', onclick: () => { state.csv = null; render(); } }, 'Clear'))));
   }
 }
@@ -1674,12 +1727,20 @@ function prospectDrawer(p, a) {
   const picks = state.picks?.id === p.id ? state.picks.rows : null;
   body.appendChild(h('section', { class: 'drawer-section' },
     h('div', { class: 'row between' }, h('h3', { text: 'Contact' }),
-      state.people && dom ? h('button', { type: 'button', class: 'small' + (p.contact ? ' quiet' : ''), onclick: () => findPerson(p) }, p.contact ? 'Find someone else' : 'Find the right person') : null),
+      state.people && dom && hasLeads() ? h('button', { type: 'button', class: 'small' + (p.contact ? ' quiet' : ''), onclick: () => findPerson(p) }, p.contact ? 'Find someone else' : 'Find the right person') : null),
     facts ? h('p', { class: 'muted', text: facts }) : null,
     picks?.length ? h('div', { class: 'picks' }, h('p', { class: 'label', text: 'Who do you want to write to?' }), picks.map((x) => h('button', { type: 'button', onclick: () => pick(x) },
       h('span', { class: 'col', style: 'gap:0' }, h('b', { text: x.person?.name || x.contact }), h('span', { class: 'muted', text: x.role })), x.email ? h('span', { class: 'have' }, icon('check'), 'Work email') : null))) : null,
     h('div', { class: 'grid2' }, field('pc-' + p.id, 'First name', contact), field('pr-' + p.id, 'Role', role),
       field('pe-' + p.id, 'Email', email, gradeText(p)), field('pl-' + p.id, 'LinkedIn', li))));
+
+  // How they know each other
+  const past = h('textarea', { id: 'ph-' + p.id, value: str(p.history), maxlength: '1000', placeholder: 'We rebuilt their homepage in 2024. They were happy, then went quiet.' });
+  past.addEventListener('change', () => { saveProspect(p, { history: past.value.trim() }); });
+  body.appendChild(h('section', { class: 'drawer-section' }, h('h3', { text: 'How you know them' }),
+    h('select', { id: 'pk-' + p.id, 'aria-label': 'How you know them', onchange: (e) => { saveProspect(p, { knows: e.target.value }); render(); } }, KNOWS.map(([v, t]) => h('option', { value: v, selected: v === str(p.knows), text: t }))),
+    p.knows ? field('ph-' + p.id, 'What happened last time?', past, 'We only use what you write here. We never make up a shared memory.') : null,
+    p.knows && p.finding ? h('p', { class: 'faint', text: 'Changed something? Press "Start over with fresh research" below, and we rewrite their messages to match.' }) : null));
 
   // The finding
   const mat = h('textarea', { id: 'mat-' + p.id, class: 'big', value: str(p.material), placeholder: dom ? 'Leave empty and we read ' + dom + ' for you.' : 'Paste it here', maxlength: '20000' });
@@ -1830,15 +1891,16 @@ function viewBilling() {
         h('dt', { text: 'Price' }), h('dd', { text: plan.price + ' a month' }),
         p.current_period_end ? h('dt', { text: 'Renews on' }) : null, p.current_period_end ? h('dd', { text: new Date(p.current_period_end).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) }) : null));
     if (p.subscription_status === 'past_due') card.appendChild(h('div', { class: 'nudge' }, 'Your last payment did not go through. Update your card to keep access.'));
-    card.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: openPortal }, 'Manage billing'),
-      h('span', { class: 'faint', text: 'Update your card, switch plans, see invoices or cancel, on Stripe.' })));
+    card.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => openPortal() }, 'Manage billing'),
+      p.subscription_status !== 'past_due' ? h('button', { type: 'button', onclick: switchPlan }, 'Switch plans') : null,
+      h('span', { class: 'faint', text: 'Update your card, see invoices or cancel, on Stripe.' })));
     out.appendChild(card);
   } else if (p.is_admin || p.comped) {
     out.appendChild(h('div', { class: 'sheet', style: 'max-width:640px' }, h('h2', { text: p.is_admin ? 'Admin access' : 'Complimentary access' }),
       h('p', { class: 'muted', text: p.is_admin ? 'You have admin access, so no plan is needed.' : 'Your access is complimentary during early access. Thanks for testing.' }),
-      p.stripe_customer_id ? h('div', { class: 'row' }, h('button', { type: 'button', onclick: openPortal }, 'Manage billing')) : null));
+      p.stripe_customer_id ? h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => openPortal() }, 'Manage billing')) : null));
   } else {
-    if (p.stripe_customer_id) out.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', onclick: openPortal }, 'Manage billing'), h('span', { class: 'faint', text: 'See past invoices on Stripe.' })));
+    if (p.stripe_customer_id) out.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => openPortal() }, 'Manage billing'), h('span', { class: 'faint', text: 'See past invoices on Stripe.' })));
     out.appendChild(h('div', { class: 'plans' }, PLANS.map((pl) => planCard(pl, false))));
   }
   return out;

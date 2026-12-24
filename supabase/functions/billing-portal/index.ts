@@ -55,7 +55,7 @@ async function signedInUser(req: Request): Promise<{ id: string } | null> {
   return user && typeof user.id === 'string' ? user : null;
 }
 
-async function loadProfile(id: string): Promise<{ stripe_customer_id: string | null } | null> {
+async function loadProfile(id: string): Promise<{ stripe_customer_id: string | null; stripe_subscription_id: string | null; subscription_status: string | null } | null> {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(id)}&select=*`, { headers: serverHeaders() });
   if (!res.ok) throw new Error(`Profile lookup failed: ${res.status}`);
   const rows = await res.json();
@@ -75,10 +75,15 @@ export async function handler(req: Request): Promise<Response> {
     const key = Deno.env.get('STRIPE_SECRET_KEY'), appUrl = Deno.env.get('APP_URL');
     if (!key || !appUrl) return fail(503, 'not_configured', 'Payments are not set up yet.');
     const base = (Deno.env.get('STRIPE_API_BASE') || 'https://api.stripe.com').replace(/\/$/, '');
+    // { flow: "switch" } opens Stripe straight on the page for changing plans.
+    let ask: { flow?: string } = {};
+    try { ask = (await req.json()) ?? {}; } catch { /* no body: the normal billing page */ }
+    const sub = profile.stripe_subscription_id, active = ['active', 'trialing'].includes(profile.subscription_status ?? '');
+    const flow = ask.flow === 'switch' && sub && active ? `&flow_data[type]=subscription_update&flow_data[subscription_update][subscription]=${encodeURIComponent(sub)}` : '';
     const res = await fetch(`${base}/v1/billing_portal/sessions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `customer=${encodeURIComponent(profile.stripe_customer_id)}&return_url=${encodeURIComponent(appUrl.split('#')[0] + '#billing')}`,
+      body: `customer=${encodeURIComponent(profile.stripe_customer_id)}&return_url=${encodeURIComponent(appUrl.split('#')[0] + '#billing')}${flow}`,
     });
     const body = await res.json();
     if (!res.ok) {

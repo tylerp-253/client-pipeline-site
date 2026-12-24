@@ -48,6 +48,20 @@ export function prospectBlocks(p: Any = {}): string {
   ].filter(Boolean).join('\n')) + tag('prospect_material', s(p.material, 16000));
 }
 
+// How the sender already knows someone. Empty for a stranger.
+const KNOWS: Record<string, string> = {
+  past_client: 'They are a past client of the agency.', proposal: 'The agency sent them a proposal and they did not go ahead.',
+  talked: 'The agency talked with them before and the conversation went quiet.', met: 'The sender met them at an event or online.',
+  partner: 'They are a friend of the agency or a referral partner.', client: 'They are a current client of the agency.',
+};
+export const isWarm = (p: Any = {}): boolean => Object.hasOwn(KNOWS, String(p?.knows ?? ''));
+function historyBlock(p: Any = {}): string {
+  return isWarm(p) ? tag('how_they_know_each_other', `${KNOWS[p.knows]}\nWhat happened last time, in the sender's words: ${s(p.history, 1000).trim() || '(not given)'}`) : '';
+}
+const WARM_RULES = '- These two already know each other, so write like it. Name the real connection in one plain sentence, then move on. Do not introduce the agency from scratch.\n' +
+  '- Use only the history given. Never invent a shared memory, a date, a project, a promise or how they felt. If the history was not given, mention the connection in general terms only.\n' +
+  '- Never make them feel guilty for going quiet, never ask why they did not buy, and never pressure them.\n';
+
 export function buildPrompt(task: string, d: Any): { prompt: string; json: boolean } | null {
   if (task === 'brief') {
     const site = s(d.material, 20000).trim(), notes = s(d.notes, 8000).trim();
@@ -154,21 +168,27 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
     const a = leadWith(d.asset);
     return { json: true, prompt:
       'You are a senior BDR for a marketing agency. You never send templates. You study one prospect, make something useful for them, and use it to start a real conversation.\n\n' +
-      agencyBlock(d.intake) + assetBlock(d.asset) + tag('voice_samples', s(d.intake?.voice, 6000) || '(none given)' + (d.brief?.voice ? ` The agency sounds like this: ${s(d.brief.voice, 300)}` : '')) + prospectBlocks(d.prospect) +
+      agencyBlock(d.intake) + assetBlock(d.asset) + tag('voice_samples', s(d.intake?.voice, 6000) || '(none given)' + (d.brief?.voice ? ` The agency sounds like this: ${s(d.brief.voice, 300)}` : '')) + prospectBlocks(d.prospect) + historyBlock(d.prospect) +
       '\nFirst, study the material. You may search the web up to twice for something recent and public about this company (a launch, a hire, an expansion, an award). Use it only if it is clearly this company and genuinely relevant.\n\n' +
       'Then:\n1. finding: the single clearest, most useful thing you can show this prospect that fits the value idea. It must be checkable in the prospect material. evidence is the exact words it rests on, copied character for character from the material, under 20 words.\n' +
       '2. gift: one sentence naming exactly what you made for them, in terms of their business.\n' +
       '3. signal: something recent from your search with its URL, or leave both empty.\n' +
       '4. A sequence of touches that each stand on their own and each give something.\n\n' +
       'The touches:\n' +
-      `- email1 (day 0): states the finding within the first two sentences, makes clear why it matters to someone in their role, and offers the finished ${a.name}. Under 100 words. Ends on one easy question.\n` +
+      (isWarm(d.prospect) ? `- email1 (day 0): opens with the real connection in one sentence, then the finding and why it matters to someone in their role, and offers the finished ${a.name}. Under 100 words. Ends on one easy question.\n` +
+      '- dm1 (day 3): a LinkedIn message, the way you would write to someone you know. Under 50 words. Gives one useful detail from the piece and asks if they want the rest.\n' +
+      '- email2 (day 6): one new observation or idea that was not in email1. Under 80 words.\n' +
+      '- call (day 8): what to say in the first 20 seconds of a phone call: who you are and how you know each other, the one thing you noticed, and a question. Written to be spoken.\n' +
+      '- email3 (day 14): a short, gracious note that leaves them with the finding and the door open. Under 55 words.\n' +
+      '- Leave note and dm2 empty.\n\n'
+      : `- email1 (day 0): states the finding within the first two sentences, makes clear why it matters to someone in their role, and offers the finished ${a.name}. Under 100 words. Ends on one easy question.\n` +
       '- note (day 0): a LinkedIn connection note. Under 180 characters including spaces. One specific thing about their company. No pitch, no link.\n' +
       '- dm1 (day 2): a LinkedIn message for after they accept. Conversational, under 60 words, gives one useful detail from the piece and asks if they want the rest.\n' +
       '- email2 (day 4): one new observation or idea that was not in email1. Under 80 words.\n' +
       '- call (day 5): what to say in the first 20 seconds of a phone call: who you are, the one thing you noticed, and a question. Written to be spoken.\n' +
       '- dm2 (day 7): under 45 words. Hands them one small thing they can use today.\n' +
-      '- email3 (day 10): a short, gracious close of the loop that leaves them with the finding. Under 55 words.\n\n' +
-      'Rules:\n' +
+      '- email3 (day 10): a short, gracious close of the loop that leaves them with the finding. Under 55 words.\n\n') +
+      'Rules:\n' + (isWarm(d.prospect) ? WARM_RULES : '') +
       '- Write to one person. If a sentence could be sent to a hundred companies unchanged, rewrite it.\n' +
       '- Never invent facts, numbers, rankings, results, clients or compliments. If the material does not support a real finding, set "enough" to false, say in "missing" what the agency should add, and leave the rest empty.\n' +
       '- Show the problem. Do not hand over the whole fix.\n' +
@@ -185,12 +205,12 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
     const f = d.finding ?? {}, ch = s(d.channel, 20);
     return { json: true, prompt:
       'You are a senior BDR for a marketing agency. Say this one message a different way.\n\n' + agencyBlock(d.intake) + assetBlock(d.asset) +
-      tag('voice_samples', s(d.intake?.voice, 6000) || '(none given)') + prospectBlocks({ ...d.prospect, material: s(d.prospect?.material, 6000) }) +
+      tag('voice_samples', s(d.intake?.voice, 6000) || '(none given)') + prospectBlocks({ ...d.prospect, material: s(d.prospect?.material, 6000) }) + historyBlock(d.prospect) +
       tag('what_we_found', `${s(f.headline, 500)}\nTheir words: ${s(f.evidence, 500)}\nWhy it matters: ${s(f.whyItMatters, 500)}`) +
       tag('current_message', (d.subject ? `Subject: ${s(d.subject, 200)}\n` : '') + s(d.body, 3000)) +
       (s(d.how).trim() ? tag('what_the_sender_wants_changed', s(d.how, 500)) : '') +
       `\nThis is a ${ch.replace(/_/g, ' ')} message, ${limits[ch] ?? limits.email}. Keep the same purpose and the same facts, but open differently and change the rhythm so it does not read like an edit of the first. ` +
-      'Do not add any fact, number, result or compliment that is not above. Do not mention looking at their LinkedIn profile. Never write "just bumping this", "circling back" or "I hope this finds you well".\n' + STYLE +
+      (isWarm(d.prospect) ? 'They already know each other, so keep it familiar and never invent a shared memory. ' : '') + 'Do not add any fact, number, result or compliment that is not above. Do not mention looking at their LinkedIn profile. Never write "just bumping this", "circling back" or "I hope this finds you well".\n' + STYLE +
       '\nReply with only a JSON object in this shape:\n{"subject":"","body":""}' };
   }
   if (task === 'asset') {
@@ -226,7 +246,7 @@ export function parseJson(text: string): Any {
   return null;
 }
 
-export function shape(task: string, r: Any): Any {
+export function shape(task: string, r: Any, d: Any = {}): Any {
   if (!r || typeof r !== 'object') return null;
   if (task === 'brief') {
     const a = r.answers ?? {}, answers: Record<string, string> = {};
@@ -284,7 +304,8 @@ export function shape(task: string, r: Any): Any {
     const f = r.finding ?? {};
     const mail = (x: Any, day: number) => ({ channel: 'email', day, subject: s(x?.subject, 200).trim(), body: s(x?.body, 3000).trim() });
     const say = (channel: string, x: unknown, day: number) => ({ channel, day, subject: '', body: s(x, 1500).trim() });
-    const sequence = [mail(r.email1, 0), say('linkedin_note', r.note, 0), say('linkedin_dm', r.dm1, 2), mail(r.email2, 4), say('call', r.call, 5), say('linkedin_dm', r.dm2, 7), mail(r.email3, 10)]
+    const warm = isWarm(d.prospect);
+    const sequence = (warm ? [mail(r.email1, 0), say('linkedin_dm', r.dm1, 3), mail(r.email2, 6), say('call', r.call, 8), mail(r.email3, 14)] : [mail(r.email1, 0), say('linkedin_note', r.note, 0), say('linkedin_dm', r.dm1, 2), mail(r.email2, 4), say('call', r.call, 5), say('linkedin_dm', r.dm2, 7), mail(r.email3, 10)])
       .filter((t) => t.body);
     if (r.enough === false || !s(f.headline).trim() || sequence.filter((t) => t.channel === 'email').length < 2) {
       return { enough: false, missing: s(r.missing, 1000) || 'There was not enough in the material for a real finding. Paste more of their page.' };

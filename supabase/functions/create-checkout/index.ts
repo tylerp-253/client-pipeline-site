@@ -1,6 +1,6 @@
 // Pipeline Reps: start a Stripe Checkout for a subscription.
 //
-// The app sends { plan: "app" | "coaching" }. Anyone signed in can buy,
+// The app sends { plan: "app" | "leads" | "coaching" }. Anyone signed in can buy,
 // unless an admin turned them away.
 // Returns { url } to redirect the browser to Stripe.
 //
@@ -8,6 +8,8 @@
 //   STRIPE_SECRET_KEY      required (sk_test_... while testing, sk_live_... for real)
 //   STRIPE_PRICE_APP       required, the price ID of the $300/month plan (price_...)
 //   STRIPE_PRICE_COACHING  required, the price ID of the $1,500/month plan
+//   STRIPE_PRICE_LEADS     optional, the price ID of the $500/month plan. Without it we ask
+//                          Stripe for the price with the lookup key pipeline_reps_leads
 //   APP_URL                required, the app's address, e.g. https://you.github.io/client-pipeline-site/app/
 //   ALLOWED_ORIGIN         optional, defaults to *
 //   STRIPE_AUTOMATIC_TAX   optional, "off" turns Stripe Tax off in checkout (default on)
@@ -131,11 +133,11 @@ export async function handler(req: Request): Promise<Response> {
     let body: { plan?: string } = {};
     try { body = await req.json(); } catch { /* handled below */ }
     const prices: Record<string, string | undefined> = {
-      app: Deno.env.get('STRIPE_PRICE_APP'), coaching: Deno.env.get('STRIPE_PRICE_COACHING'),
+      app: Deno.env.get('STRIPE_PRICE_APP'), leads: Deno.env.get('STRIPE_PRICE_LEADS'), coaching: Deno.env.get('STRIPE_PRICE_COACHING'),
     };
     const plan = String(body.plan ?? '');
-    if (!(plan in prices)) return fail(400, 'unknown_plan', 'Choose the app plan or the coaching plan.');
-    const price = prices[plan];
+    if (!(plan in prices)) return fail(400, 'unknown_plan', 'Choose one of the three plans.');
+    const price = prices[plan] || (plan === 'leads' ? (await stripe('prices?active=true&lookup_keys[]=pipeline_reps_leads', undefined, 'GET'))?.data?.[0]?.id : undefined);
     const appUrl = Deno.env.get('APP_URL');
     if (!price || !appUrl) return fail(503, 'not_configured', 'Payments are not set up yet.');
 
