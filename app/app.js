@@ -558,8 +558,8 @@ const ICONS = {
 };
 function svgFrom(markup) { const t = document.createElement('template'); t.innerHTML = markup.trim(); return t.content.firstChild; }
 const icon = (name) => svgFrom('<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>');
-// The brand mark: a prospect file with its tab, and one green line written on it.
-const markSvg = () => svgFrom('<svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M4 9.5A1.5 1.5 0 0 1 5.5 8H12l2.5 3h12A1.5 1.5 0 0 1 28 12.5v13a1.5 1.5 0 0 1-1.5 1.5h-21A1.5 1.5 0 0 1 4 25.5z" fill="#E6D7A6" stroke="#10261D" stroke-width="2" stroke-linejoin="round"/><path d="M9 17.5h14" stroke="#0E6A48" stroke-width="2.6" stroke-linecap="round"/><path d="M9 22h9" stroke="#10261D" stroke-width="2" stroke-linecap="round" opacity=".35"/></svg>');
+// The brand mark: a pipe that runs in one side, through three reps, and out the other.
+const markSvg = () => svgFrom('<svg class="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M-6 16H44a8 8 0 0 1 0 16H20a8 8 0 0 0 0 16H70" fill="none" stroke="currentColor" stroke-width="8"/></svg>');
 // A still copy of the clerk from the working card, for empty states.
 const clerk = (still) => {
   const el = document.querySelector('#busy .bot').cloneNode(true);
