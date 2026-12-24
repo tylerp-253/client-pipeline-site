@@ -950,7 +950,14 @@ function viewSetupBrief(w) {
         h('b', { text: t.name }), t.problem ? h('span', { text: t.problem }) : null)))));
   }
   box.appendChild(h('div', { class: 'grid2' }, answerField(w, 'agency'), answerField(w, 'sender', { label: 'Your first name' })));
-  main.slice(2).forEach((k) => box.appendChild(answerField(w, k)));
+  const picked = types.find((t) => t.name === i.focus);
+  main.slice(2).forEach((k) => {
+    const row = answerField(w, k);
+    // Their own words stay put, but a sharper version is one press away.
+    if (k === 'ideal' && picked?.ideal && picked.ideal !== str(i.ideal).trim()) row.appendChild(h('div', { class: 'swap' }, h('p', {}, h('b', { text: 'We would say: ' }), picked.ideal),
+      h('button', { type: 'button', class: 'small', onclick: () => { i.ideal = picked.ideal; st.nudge = null; saveWs(w, { intake: { ...i } }); render(); } }, 'Use this')));
+    box.appendChild(row);
+  });
   if (proof.length) box.appendChild(h('div', { class: 'col' }, h('h2', { text: 'Proof we found' }),
     h('p', { class: 'muted', text: 'Remove anything out of date. We only use what you keep.' }),
     h('ul', { class: 'proofs' }, proof.map((x, n) => h('li', {}, h('span', {}, x.claim + ' ', h('a', { href: x.source, target: '_blank', rel: 'noopener noreferrer', text: domainOf(x.source) })),
@@ -1108,6 +1115,10 @@ function viewSetupSummary(w) {
   out.appendChild(pageHead('Setup', 'What we know about you, and what you lead with. Everything we write comes from here.'));
   out.appendChild(modeSwitch(w));
 
+  if (!w.brief) out.appendChild(h('div', { class: 'sheet start-here' }, h('p', { class: 'hand', text: 'New. Start here.' }),
+    h('h2', { text: 'Let us research your company' }),
+    h('p', { text: 'We read your site, look you up, and come up with ideas made for your best type of customer. It takes a minute or so, and nothing you wrote gets changed.' }),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => goStep('start', { returnTo: null }) }, 'Research my company'))));
   const rows = h('div', { class: 'answers' });
   const line = (label, value, onEdit) => rows.appendChild(h('div', { class: 'answer' },
     h('div', { class: 'col', style: 'gap:2px' }, h('b', { text: label }), value ? h('span', { text: value }) : h('span', { class: 'muted', text: 'Not answered yet' })),

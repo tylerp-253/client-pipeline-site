@@ -67,7 +67,7 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
       '- proof: up to 6 real results, client names or awards, each with the exact page URL it came from.\n' +
       '- voice: one sentence on how the agency sounds in writing.\n' +
       '- gaps: at most 3 short, friendly questions about things that matter for outreach and that you could not find. Each names the answer it fills: sender, sells (usually the price), ideal, notFit, notice or proof. Leave out anything you already know.\n\n' +
-      'Rules: use only what the material or your searches support. Leave a field empty rather than guess. Never invent prices, clients, numbers or results. Make sure search results are about this same company.\n' + STYLE +
+      'Rules: use only what the material or your searches support. Describe the clients themselves. Never mention the material, the website or what was not stated. A location only counts if it is where their clients are, not where the agency has an office or runs events. Leave a field empty rather than guess. Never invent prices, clients, numbers or results. Make sure search results are about this same company.\n' + STYLE +
       '\nReply with only a JSON object in this shape:\n' +
       '{"answers":{"agency":"","sender":"","sells":"","ideal":"","notFit":"","notice":"","giveaway":"","proof":""},"summary":"","offers":[{"name":"","detail":""}],"customerTypes":[{"name":"","ideal":"","problem":""}],"proof":[{"claim":"","source":"https://"}],"voice":"","gaps":[{"field":"","question":""}]}' };
   }
@@ -104,7 +104,7 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
       `- industries: one to three from exactly this list: ${INDUSTRIES.join(', ')}.\n` +
       '- linkedinIndustries: up to 4 exact LinkedIn industry labels when the ideal client is narrower than the list above, for example Software Development, Medical Practices, Law Practice, Insurance, Accounting, Construction, Real Estate. Leave empty if unsure.\n' +
       `- sizes: every range that fits, from exactly this list: ${SIZES.join(', ')}. If no size is given, choose the ranges that could afford the offer and still need outside help.\n` +
-      '- countries: full English names. Use the agency\'s own country if none is stated; if that is unknown, United States.\n- states: full names, only if the ideal client names a region.\n' +
+      '- countries: full English names. Use the agency\'s own country if none is stated; if that is unknown, United States.\n- states: full names, only if the ideal client says that is where their clients are. An office, a workshop or an event in a city does not count.\n' +
       '- excludeIndustries: from the same industry list, only what the agency says it does not want.\n- summary: one plain sentence describing who you are searching for.\n' + STYLE +
       '\nReply with only a JSON object in this shape:\n{"titles":[],"industries":[],"linkedinIndustries":[],"sizes":[],"countries":[],"states":[],"excludeIndustries":[],"summary":""}' };
   }
@@ -129,7 +129,7 @@ export function buildPrompt(task: string, d: Any): { prompt: string; json: boole
       '\nRules:\n- Keep every fact they gave. Use their own words where they are good.\n- Write as the agency ("We..." or "I..."), one to three sentences, under 50 words.\n' +
       '- Never invent prices, numbers, client names or results. If something the answer needs is missing, leave it out and ask for it in "missing" as one short, friendly question.\n' +
       (draft ? '' : '- If the other answers do not give you enough to suggest something real, leave "answer" empty and ask in "missing".\n') +
-      '- "note" is one short sentence telling them what you changed or what you based it on.\n' + STYLE +
+      '- Never mention the material, the website or what was not stated. A location only counts if it is where their clients are, not where the agency has an office or runs events.\n- "note" is one short sentence telling them what you changed or what you based it on.\n' + STYLE +
       '\nReply with only a JSON object in this shape:\n{"answer":"","note":"","missing":""}' };
   }
   if (task === 'find') {
