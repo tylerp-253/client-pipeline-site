@@ -70,7 +70,7 @@ const SUGGEST_WEEKLY = 25;
 const CHECKLIST = ['Kickoff call held', 'Targeting agreed and written down', 'Voice samples collected', 'Test batch of 5 reviewed together', 'Weekly review time booked'];
 const PLANS = [
   { id: 'app', name: 'Work your list', cta: 'Start with my list', main: true, tag: 'Start here', price: '$300', blurb: 'For agencies with contacts they never get around to.',
-    items: ['Your list in one place: past clients, old proposals, people who went quiet', 'An idea made for your type of customer', 'Emails, LinkedIn messages and a call opener written for each person', 'A finished one-pager to send when they say yes', 'A daily list of who to write to next'] },
+    items: ['Your list in one place: past clients, old proposals, people who went quiet', 'An idea made for your type of customer', 'Emails, LinkedIn messages and a call opener written for each person', 'A finished one-pager to send when they say yes', 'A daily list of who to write to next, and a goal of 30 people a month'] },
   { id: 'leads', name: 'Fill your list', cta: 'Start with new people', price: '$500', blurb: 'For agencies that need new people to talk to, too.',
     items: ['Everything in Work your list', 'Up to 25 new people a week who fit, and why they fit', "Their LinkedIn, and a checked work email when there's a good one", 'The right person to write to at companies you already know'] },
   { id: 'coaching', name: 'Work it with me', cta: 'Join a group', price: '$1,500', blurb: 'For agencies that want Tyler and a small group in their corner.',
@@ -79,7 +79,8 @@ const PLANS = [
 // How you already know someone. It changes how we write to them.
 const KNOWS = [['', "We haven't met"], ['past_client', 'Past client'], ['proposal', 'We sent them a proposal'], ['talked', 'We talked, then it went quiet'], ['met', 'We met at an event or online'], ['partner', 'Friend or referral partner'], ['client', 'Current client']];
 const knowsLabel = (k) => (k ? KNOWS.find(([v]) => v === k)?.[1] || '' : '');
-const WEEK_TARGET = 15;
+// The habit: 30 different people a month, which is about 7 a week. 60 is the stretch.
+const MONTH_GOAL = 30, STRETCH = 2, WEEK_GOAL = 7;
 
 let sb = null;
 const state = {
@@ -1380,13 +1381,12 @@ async function importRows(w, rows) {
 
 // ---------- prospects tab ----------
 // ---------- today: who to write to, one at a time ----------
-const NEW_A_DAY = 3; // new people started a day: 15 a week, steady, instead of all at once
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 const homeView = () => { const w = ws(); return w && (w.intake?._done || state.prospects.some((p) => sequenceOf(p).length)) ? 'today' : 'setup'; };
 // People who already know you come first, then the closest fits.
 const fitOrder = (a, b) => Number(!!b.knows) - Number(!!a.knows) || (b.fit_score ?? 0) - (a.fit_score ?? 0);
 function todayQueue() {
-  const now = new Date(), done = [], due = [], fresh = [];
+  const now = new Date(), done = [], due = [], fresh = [], newToday = goalStats().perDay;
   let started = 0;
   for (const p of state.prospects) {
     const seq = sequenceOf(p); if (!seq.length) continue;
@@ -1401,24 +1401,62 @@ function todayQueue() {
     else if (!sent) fresh.push(together(0).map((n) => ({ p, n })));
   }
   done.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)); due.sort((a, b) => a.due - b.due); fresh.sort((a, b) => fitOrder(a[0].p, b[0].p));
-  return [...done, ...due, ...fresh.slice(0, Math.max(0, NEW_A_DAY - started)).flat()].map((x) => ({ ...x, key: x.p.id + ':' + x.n }));
+  return [...done, ...due, ...fresh.slice(0, Math.max(0, newToday - started)).flat()].map((x) => ({ ...x, key: x.p.id + ':' + x.n }));
 }
 const allSent = () => state.prospects.flatMap((p) => sequenceOf(p).filter((t) => t.sentAt).map((t) => new Date(t.sentAt)));
 const mondayOf = (d) => { const m = new Date(d); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
-// Monday to Friday, and how many weeks in a row something went out.
-function rhythm() {
+const midnight = (d) => { const m = new Date(d); m.setHours(0, 0, 0, 0); return m; };
+const monthOf = (d, add = 0) => new Date(new Date(d).getFullYear(), new Date(d).getMonth() + add, 1);
+const monthName = (d) => d.toLocaleDateString('en-US', { month: 'long' });
+// Weekdays from one date up to, but not including, another.
+function workdays(from, to) { let n = 0; for (const d = midnight(from); d < to; d.setDate(d.getDate() + 1)) if (d.getDay() % 6) n++; return n; }
+// When you first wrote to each person. Everyone counts once, even if they were added twice.
+function firstReached() {
+  const first = new Map();
+  for (const p of state.prospects) {
+    const at = Math.min(...sequenceOf(p).filter((t) => t.sentAt).map((t) => Date.parse(t.sentAt)));
+    if (!Number.isFinite(at)) continue;
+    const key = str(p.email).trim().toLowerCase() || str(p.linkedin).trim().toLowerCase() || p.id;
+    first.set(key, Math.min(at, first.get(key) ?? Infinity));
+  }
+  return [...first.values()].sort((a, b) => a - b);
+}
+// The goal for one month. Whoever starts partway through gets a share of the 30.
+function goalFor(month, began) {
+  const next = monthOf(month, 1), from = began > month ? began : month, full = workdays(month, next), days = workdays(from, next);
+  return { from, next, days, goal: days >= full ? MONTH_GOAL : Math.max(2, Math.round(MONTH_GOAL * days / full)) };
+}
+function goalStats() {
+  const now = new Date(), today = midnight(now), month = monthOf(now), all = firstReached(), began = all.length ? midnight(all[0]) : today;
+  const { from, next, days, goal } = goalFor(month, began);
+  const mine = all.filter((t) => t >= month.getTime()), reached = mine.length, before = mine.filter((t) => t < today.getTime()).length;
+  const pace = (to) => (days ? goal * Math.min(1, workdays(from, to) / days) : 0), tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+  // How many new people to line up today. Set from where the day began, so it holds still while you work.
+  const aim = before >= goal ? goal * STRETCH : goal, perDay = Math.min(3, Math.max(2, Math.ceil((aim - before) / Math.max(1, workdays(today, next)))));
+  const week = (monday) => { const end = new Date(monday); end.setDate(end.getDate() + 7); return all.filter((t) => t >= monday.getTime() && t < end.getTime()).length; };
+  const w = mondayOf(now), thisWeek = week(w); let streak = thisWeek >= WEEK_GOAL ? 1 : 0;
+  if (all.length) for (w.setDate(w.getDate() - 7); week(w) >= WEEK_GOAL; w.setDate(w.getDate() - 7)) streak++;
+  return { started: all.length > 0, reached, goal, short: goal < MONTH_GOAL, met: reached >= goal, behind: Math.max(0, Math.floor(pace(today) + 1e-9) - reached), ahead: Math.max(0, reached - Math.ceil(pace(tomorrow) - 1e-9)), perDay, thisWeek, streak, all, began };
+}
+const people = (n) => n + (n === 1 ? ' person' : ' people');
+const paceText = (g) => !g.started ? 'Your first message starts the count.'
+  : g.met ? (g.reached >= g.goal * STRETCH ? "Double the goal. That's a lot of doors open." : 'You hit your goal. Anything from here is a head start.')
+  : g.behind ? g.behind + ' behind pace.' : g.ahead ? g.ahead + ' ahead of pace.' : 'On pace.';
+// What to say when one more person tips a goal over the line.
+function winText(was, now) {
+  if (now.reached > was.reached && now.reached === now.goal) return "That's " + people(now.goal) + ' in ' + monthName(new Date()) + '. You hit your goal.';
+  if (now.thisWeek > was.thisWeek && now.thisWeek === WEEK_GOAL) return "That's " + WEEK_GOAL + ' people this week.' + (now.streak > 1 ? ' ' + now.streak + ' weeks in a row.' : " You're keeping it steady.");
+  return '';
+}
+function weekDays() {
   const sent = allSent(), monday = mondayOf(new Date());
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((label, n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return { label, on: sent.some((t) => sameDay(t, d)), today: sameDay(d, new Date()) }; });
-  const weeks = new Set(sent.map((t) => mondayOf(t).getTime()));
-  let streak = 0; const w = new Date(monday);
-  if (!weeks.has(w.getTime())) w.setDate(w.getDate() - 7);
-  while (weeks.has(w.getTime())) { streak++; w.setDate(w.getDate() - 7); }
-  return { days, streak };
+  return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((label, n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return { label, on: sent.some((t) => sameDay(t, d)), today: sameDay(d, new Date()) }; });
 }
 function monthStats() {
-  const from = new Date(); from.setDate(1); from.setHours(0, 0, 0, 0);
-  const reached = state.prospects.filter((p) => sequenceOf(p).some((t) => t.sentAt && new Date(t.sentAt) >= from));
-  return { reached: reached.length, replied: reached.filter((p) => ['Replied', 'Call booked'].includes(p.status)).length, booked: reached.filter((p) => p.status === 'Call booked').length };
+  const from = monthOf(new Date()), now = state.prospects.map((p) => ({ p, at: sequenceOf(p).filter((t) => t.sentAt).map((t) => new Date(t.sentAt)) })).filter((x) => x.at.some((t) => t >= from));
+  const reps = now.reduce((n, x) => n + x.at.filter((t) => t >= from).length, 0);
+  const follow = now.reduce((n, x) => { const first = new Date(Math.min(...x.at)); return n + x.at.filter((t) => t >= from && !sameDay(t, first)).length; }, 0);
+  return { reps, follow, replied: now.filter((x) => ['Replied', 'Call booked'].includes(x.p.status)).length, booked: now.filter((x) => x.p.status === 'Call booked').length };
 }
 const fullName = (p) => {
   if (!p.contact) return p.company;
@@ -1427,10 +1465,10 @@ const fullName = (p) => {
 };
 // Marks one message as sent and says what comes next.
 function markTouch(p, at) {
-  const seq = sequenceOf(p), first = !seq.some((t) => t.sentAt);
+  const seq = sequenceOf(p), first = !seq.some((t) => t.sentAt), was = goalStats();
   saveProspect(p, { sequence: seq.map((t, i) => (i === at ? { ...t, sentAt: new Date().toISOString() } : t)) });
   if (['New', 'Drafted', 'Approved'].includes(p.status)) saveProspect(p, { status: 'Sent' });
-  return { first, after: nextTouch(p) };
+  return { first, after: nextTouch(p), win: winText(was, goalStats()) };
 }
 async function sayDifferently(p, at) {
   const w = ws(), t = sequenceOf(p)[at];
@@ -1440,20 +1478,27 @@ async function sayDifferently(p, at) {
   render();
 }
 function viewToday(w) {
-  const q = todayQueue(), left = q.filter((x) => !x.done), r = rhythm(), m = monthStats();
+  const q = todayQueue(), left = q.filter((x) => !x.done), g = goalStats(), m = monthStats(), cells = g.met ? Math.max(g.goal * STRETCH, g.reached) : g.goal;
   const cur = q.find((x) => x.key === state.todayKey) || left[0] || null;
   const head = h('div', { class: 't-head' },
     h('h1', { text: left.length ? left.length + ' to send today' : q.length ? "That's everyone for today" : 'Your list starts here' }),
-    q.length ? h('div', { class: 't-bars', 'aria-hidden': 'true' }, q.map((x) => h('span', { class: x.done ? 'on' : '' }))) : null);
+    q.length ? h('div', { class: 't-bars', 'aria-hidden': 'true' }, q.map((x) => h('span', { class: x.done ? 'on' : '' }))) : null,
+    h('p', { class: 't-mini' }, h('b', { text: g.reached + ' of ' + g.goal }), ' this month. ' + paceText(g)));
+  const goal = h('section', { class: 't-goal' }, h('h2', { text: monthName(new Date()) }),
+    h('p', { class: 'big' }, h('b', { text: String(g.reached) }), ' of ' + g.goal + ' people'),
+    h('div', { class: 'cells', style: '--n:' + Math.min(10, cells), role: 'img', 'aria-label': g.reached + ' of ' + g.goal + ' people reached this month' }, Array.from({ length: Math.min(cells, 60) }, (_, n) => h('span', { class: n < g.reached ? 'on' : '' }))),
+    h('p', { text: paceText(g) + (g.short && g.started && !g.met ? ' The full goal is ' + MONTH_GOAL + ' a month. You started partway through.' : '') }),
+    h('p', { text: 'The reps you put in this month are for ' + monthName(monthOf(new Date(), 6)) + '.' }));
   const list = q.length ? h('ol', { class: 't-list', 'aria-label': 'Today' }, q.map((x, n) => h('li', {}, h('button', { type: 'button', class: x.done ? 'done' : '', 'aria-current': cur && x.key === cur.key ? 'true' : null,
     onclick: () => { state.todayKey = x.key; render(); if (window.innerWidth < 960) window.scrollTo(0, 0); } },
     h('span', { class: 'n' }, x.done ? icon('check') : String(n + 1)), h('span', { class: 'w' }, h('b', { text: fullName(x.p) }), h('span', { text: touchName(sequenceOf(x.p), x.n) + (x.done ? ', sent' : '') })))))) : null;
-  const rest = h('div', { class: 't-rest' }, list,
-    h('div', { class: 't-week' }, h('div', { class: 'row between' }, h('h2', { text: 'This week' }), r.streak > 1 ? h('span', { text: r.streak + ' weeks in a row' }) : null),
-      h('ol', { 'aria-label': 'Days you reached out this week' }, r.days.map((d) => h('li', { class: (d.on ? 'on' : '') + (d.today ? ' cur' : '') }, d.label, h('span', { class: 'sr', text: d.on ? ', done' : ', nothing sent' })))),
-      h('p', { text: 'A little every day beats one big push.' })),
-    m.reached ? h('div', { class: 't-month' }, h('h2', { text: 'This month' }),
-      h('dl', {}, [[m.reached, 'contacted'], [m.replied, 'wrote back'], [m.booked, 'calls booked']].map(([n, t]) => h('div', {}, h('dd', { text: String(n) }), h('dt', { text: t }))))) : null);
+  const rest = h('div', { class: 't-rest' }, goal, list,
+    h('div', { class: 't-week' }, h('div', { class: 'row between' }, h('h2', { text: 'This week' }), g.streak > 1 ? h('span', { text: g.streak + ' weeks in a row' }) : null),
+      h('ol', { 'aria-label': 'Days you reached out this week' }, weekDays().map((d) => h('li', { class: (d.on ? 'on' : '') + (d.today ? ' cur' : '') }, d.label, h('span', { class: 'sr', text: d.on ? ', done' : ', nothing sent' })))),
+      h('p', { text: g.thisWeek + ' of ' + WEEK_GOAL + ' people this week. ' + (g.thisWeek >= WEEK_GOAL ? 'This week counts toward your streak.' : 'Reach ' + WEEK_GOAL + ' and it counts toward your streak.') })),
+    m.reps ? h('div', { class: 't-month' }, h('h2', { text: 'Your reps this month' }),
+      h('dl', {}, [[m.reps, m.reps === 1 ? 'rep' : 'reps'], [m.replied, 'wrote back'], [m.booked, 'calls booked']].map(([n, t]) => h('div', {}, h('dd', { text: String(n) }), h('dt', { text: t })))),
+      h('p', { text: 'Every message or call is a rep. ' + (m.follow ? m.follow + (m.follow === 1 ? ' was a follow-up.' : ' were follow-ups.') : 'Follow-ups count too.') })) : null);
   return h('div', { class: 'today' }, head, h('div', { class: 't-detail' }, cur ? todayItem(cur) : q.length ? todayDone(w) : todayEmpty(w)), rest);
 }
 function todayEmpty(w) {
@@ -1483,7 +1528,8 @@ function todayItem(x) {
   const sentOnes = seq.map((s1, i) => ({ s1, i })).filter((o) => o.s1.sentAt);
   const soFar = sentOnes.length ? sentOnes.slice(-3).map((o) => touchName(seq, o.i) + ', ' + fmtDate(o.s1.sentAt)).join('. ') + '.' : 'Nothing sent to ' + name + ' yet.';
   const mark = (at) => {
-    markTouch(p, at); state.todayKey = null;
+    const { win } = markTouch(p, at); state.todayKey = null;
+    if (win) setNotice(win, 'success');
     render(); window.scrollTo(0, 0);
   };
   const saveSeq = (at, fields) => saveProspect(p, { sequence: sequenceOf(p).map((o, i) => (i === at ? { ...o, ...fields } : o)) });
@@ -1520,7 +1566,7 @@ function viewProspects(w) {
   const findBtn = h('button', { type: 'button', class: 'primary', disabled: !hasIdeal || !left, onclick: findBestFits,
     title: !hasIdeal ? 'Describe your ideal client in Setup first' : !left ? "You've used this week's " + SUGGEST_WEEKLY : null }, used ? 'Find more prospects' : 'Find my prospects');
   out.appendChild(pageHead('Prospects',
-    a ? h('p', {}, 'Leading with ', h('b', { text: a.name }), '. ' + addedThisWeek() + ' added this week, aim for ' + WEEK_TARGET + '.') : 'Finish setup first, so the outreach fits what you sell.',
+    a ? h('p', {}, 'Leading with ', h('b', { text: a.name }), '. ' + addedThisWeek() + ' added this week, aim for ' + WEEK_GOAL + '.') : 'Finish setup first, so the outreach fits what you sell.',
     leads ? [h('button', { type: 'button', onclick: () => openAdd('one') }, icon('plus'), 'Add prospects'), findBtn]
       : [h('button', { type: 'button', onclick: () => openAdd('one') }, icon('plus'), 'Add one'), h('button', { type: 'button', class: 'primary', onclick: () => openAdd('csv') }, 'Bring my list')]));
   if (!a) out.appendChild(h('div', { class: 'nudge row between' }, h('span', { text: 'You have not picked what to lead with yet. Every message is built around it.' }),
@@ -1770,9 +1816,10 @@ function prospectDrawer(p, a) {
     const next = seq.findIndex((t) => !t.sentAt), n = state.touch ?? (next < 0 ? -1 : next), base = p.id;
     const saveSeq = (at, fields) => saveProspect(p, { sequence: seq.map((t, i) => (i === at ? { ...t, ...fields } : t)) });
     const mark = (at) => {
-      const { first, after } = markTouch(p, at);
+      const { first, after, win } = markTouch(p, at);
       state.touch = null;
       setNotice(after ? (first ? "You're off. " : 'Nice. ') + after.name + (after.now ? ' is next, whenever you are ready.' : ' is next, on ' + fmtDate(after.due) + '.') : "That's the whole sequence sent.", 'success');
+      if (win) setNotice(win, 'success');
       render();
     };
     const listEl = h('ol', { class: 'touches' });
@@ -1868,6 +1915,17 @@ function viewTracker() {
       h('p', { class: 'muted', text: 'Add prospects and send your first emails. Sent, replies and calls show up here.' }),
       h('button', { type: 'button', class: 'primary', onclick: () => go('prospects') }, 'Go to prospects'))));
     return out;
+  }
+  const g = goalStats();
+  if (g.started) {
+    const months = [];
+    for (let m = monthOf(new Date()); months.length < 6 && monthOf(m, 1) > g.began; m = monthOf(m, -1)) {
+      const end = monthOf(m, 1).getTime(), n = g.all.filter((t) => t >= m.getTime() && t < end).length, goal = goalFor(m, g.began).goal;
+      months.push(h('div', { class: 'fstep' }, h('span', { text: monthName(m) }), h('div', { class: 'fbar' }, h('span', { style: 'width:' + Math.min(100, Math.round(n / goal * 100)) + '%' })), h('b', { text: n + ' of ' + goal })));
+    }
+    out.appendChild(h('div', { class: 'sheet' }, h('h2', { text: 'People you reached' }),
+      h('p', { class: 'muted', text: 'The goal is ' + MONTH_GOAL + ' different people a month. Each person counts once, when you first write to them.' }),
+      h('div', { class: 'funnel months' }, months)));
   }
   const step = (label, n) => h('div', { class: 'fstep' }, h('span', { text: label }),
     h('div', { class: 'fbar' }, h('span', { style: 'width:' + Math.round((n / ps.length) * 100) + '%' })), h('b', { text: String(n) }));

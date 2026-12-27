@@ -277,6 +277,7 @@ html{scroll-padding-top:76px;scroll-padding-bottom:96px}
 .tile{background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:2px}
 .tile b{font-family:var(--display);font-weight:800;font-size:32px;line-height:1.05;font-variant-numeric:tabular-nums}
 .tile span{font-size:13.5px;color:var(--muted)}
+.months .fstep{grid-template-columns:110px 1fr 76px}.months .fstep .fbar span{background:var(--green)}
 .funnel{display:flex;flex-direction:column;gap:10px}
 .fstep{display:grid;grid-template-columns:110px 1fr 44px;gap:12px;align-items:center;font-size:14px}
 .fbar{height:12px;border-radius:999px;background:var(--band);overflow:hidden}
@@ -423,6 +424,13 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:14
 .t-list .done:not([aria-current]) .w{color:#A9C1B5}
 .t-list .done:not([aria-current]) .n{color:var(--manila)}
 .t-rest h2{font-size:16px;font-family:var(--text);font-weight:700;letter-spacing:0}
+.t-mini{margin-top:14px;font-size:16px;color:var(--pale)}.t-mini b{color:var(--manila)}
+.t-goal{display:flex;flex-direction:column;gap:10px}
+.t-goal .big{font-size:18px;color:#fff}.t-goal .big b{font-family:var(--display);font-stretch:104%;font-weight:800;font-size:56px;line-height:.9;letter-spacing:-.03em;color:var(--manila);font-variant-numeric:tabular-nums}
+.t-goal p,.t-month p{font-size:14.5px;color:var(--pale)}
+.cells{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px}
+.cells span{height:14px;border-radius:3px;background:var(--deep-rule)}.cells span.on{background:var(--manila)}
+.t-month p{margin-top:12px}
 .t-week{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--deep-rule);padding-top:18px}
 .t-week .row span,.t-week p{font-size:14.5px;color:var(--pale)}
 .t-week ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -465,7 +473,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;font-size:14
   .content.full{padding:0}
   .today{display:grid;grid-template-columns:320px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100vh}
   .t-head{grid-column:1;padding:30px 24px 24px;border-left:1px solid var(--deep-rule)}
-  .t-head h1{font-size:46px}
+  .t-head h1{font-size:46px}.t-mini{display:none}
   .t-rest{grid-column:1;padding:4px 24px 32px;border-left:1px solid var(--deep-rule)}
   .t-detail{grid-column:2;grid-row:1 / span 2;padding:40px clamp(28px,4vw,60px) 48px}
 }
