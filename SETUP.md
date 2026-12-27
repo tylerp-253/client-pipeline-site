@@ -140,7 +140,7 @@ Supabase gives the functions your project URL and secret key automatically.
 | `billing-portal` | `supabase/functions/billing-portal/index.ts` |
 | `stripe-webhook` | `supabase/functions/stripe-webhook/index.ts` |
 | `notify` | `supabase/functions/notify/index.ts` |
-| `playbook` | `supabase/functions/playbook/index.ts` |
+| `playbook` | `supabase/functions/playbook/index.ts`, plus `emails.ts` from the same folder |
 
 Then open each function's settings and turn **Verify JWT off**. Each function checks the signed-in person itself (or, for the webhook, Stripe's signature), and the platform check would block the webhook entirely.
 
@@ -178,6 +178,28 @@ Edit `app/config.js` and fill in the Project URL and publishable key from step 1
 4. Everyone who starts checkout is in the `guide_orders` table. `paid_at` is filled in once they've paid.
 
 To launch: do steps 2 and 3 again in live mode, once the app's own live keys and webhook are set (section 11), and remove the `noindex` line from `playbook/index.html`.
+
+### The emails after the guide
+
+Buyers get the guide on day 0, then follow-ups on days 1, 2, 3 and 5. The words are in `supabase/functions/playbook/emails.ts`. The database asks the `playbook` function every hour to send what's due, about the same time of day each person bought.
+
+They're off until you turn them on, and until then buyers only get the plain delivery email. Someone stops getting them when they start a plan, get free access or unsubscribe. Day 3 is skipped if they already have their free idea. If they sign up for the app with an address they didn't use to buy, the emails can't tell, so they keep going until they unsubscribe.
+
+In **SQL Editor**:
+
+```sql
+-- Try it on yourself first: buy the guide with this address (lowercase), then get
+-- the next email about once an hour.
+update public.guide_email_settings set test_emails = '{you@yourdomain.com}';
+
+-- Turn it on for every new buyer. The mailing address is required.
+update public.guide_email_settings set live = true, mailing_address = 'Your street, city, state, ZIP', test_emails = '{}';
+
+-- Pause it.
+update public.guide_email_settings set live = false;
+```
+
+`guide_email_people` shows who's in the sequence, and `guide_email_sends` shows what went out. People who bought before you turned it on aren't added. A refund doesn't stop the emails, so set `unsubscribed_at` on that person if you refund them.
 
 ## 11. Going live
 
