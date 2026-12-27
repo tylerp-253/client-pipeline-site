@@ -111,8 +111,11 @@ h1{margin:clamp(24px,3vw,36px) 0 0 -.04em;font-family:var(--display);font-stretc
 .beats b{display:block;font-size:19px}
 
 .from{display:flex;flex-direction:column;gap:16px;font-size:20px}
-.by{display:flex;align-items:center;gap:16px;font-size:16px;line-height:1.35}
-.by img{flex:none;width:72px;height:72px;border-radius:50%;object-fit:cover;object-position:50% 14%}
+.by{font-size:16px;line-height:1.35}
+.vid{position:relative;aspect-ratio:16/9;background:#030303;border-radius:10px;overflow:hidden;color:#fff}
+.vid img{position:absolute;right:0;top:0;width:62%;height:100%;object-fit:cover;object-position:50% 11%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 28%);mask-image:linear-gradient(90deg,transparent,#000 28%)}
+.vid p{position:absolute;left:7%;bottom:9%;white-space:nowrap;font-size:clamp(16px,2vw,28px)}
+.vid iframe,.vid video{position:absolute;inset:0;width:100%;height:100%;border:0}
 .by .hand{font-size:28px;font-weight:400}
 
 /* the first month: three steps up */
@@ -292,13 +295,15 @@ footer a{color:var(--ink)}
 
 <section aria-labelledby="ride-h">
   <div class="wrap">
-    <div class="two" style="align-items:start">
-      <h2 class="big" id="ride-h">Get off the revenue rollercoaster.</h2>
+    <div class="two" style="align-items:center">
       <div class="from">
+        <h2 class="big" id="ride-h" style="margin-bottom:12px">Get off the revenue rollercoaster.</h2>
         <p>I've talked about the revenue rollercoaster many times, because I keep seeing it. The service businesses that make money put in a consistent effort. The ones that spin their wheels wait for business to come to them.</p>
         <p>I built Pipeline Reps to make that consistent effort a lot easier to keep up.</p>
-        <p class="by"><img src="img/tyler.jpg" width="900" height="1349" alt=""><span><b class="hand">Tyler</b><br><a href="#tyler">Tyler Pigott, founder</a></span></p>
+        <p class="by"><b class="hand">Tyler</b><br><a href="#tyler">Tyler Pigott, founder</a></p>
       </div>
+      <!-- Tyler's video goes here. Until it's recorded, this shows his photo and a note. To add it, replace everything inside .vid with the video's iframe. -->
+      <div class="vid"><img src="img/tyler.jpg" width="900" height="1349" alt="Tyler Pigott, smiling"><p class="hand">A quick hello from me.<br>Video coming soon.</p></div>
     </div>
     <figure class="ride" id="ride">
       <svg viewBox="0 0 1200 400" preserveAspectRatio="none" role="img" aria-label="A sketch of two lines. One swings up and down like a rollercoaster. The other climbs slowly and steadily.">
