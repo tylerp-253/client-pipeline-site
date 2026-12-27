@@ -4,5 +4,8 @@
   "name": "client-pipeline-site",
   "compatibility_date": "2026-12-17",
   "observability": { "enabled": true },
-  "assets": { "directory": "." }
+  "assets": { "directory": "." },
+
+  // Branch builds run "wrangler preview", which needs this block. Empty is fine.
+  "previews": {}
 }
