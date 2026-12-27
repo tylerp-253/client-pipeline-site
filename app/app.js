@@ -69,9 +69,9 @@ const STEPS = [
 const SUGGEST_WEEKLY = 25;
 const CHECKLIST = ['Kickoff call held', 'Targeting agreed and written down', 'Voice samples collected', 'Test batch of 5 reviewed together', 'Weekly review time booked'];
 const PLANS = [
-  { id: 'app', name: 'Work your list', cta: 'Start with my list', price: '$300', blurb: 'For agencies with contacts they never get around to.',
+  { id: 'app', name: 'Work your list', cta: 'Start with my list', main: true, tag: 'Start here', price: '$300', blurb: 'For agencies with contacts they never get around to.',
     items: ['Your list in one place: past clients, old proposals, people who went quiet', 'An idea made for your type of customer', 'Emails, LinkedIn messages and a call opener written for each person', 'A finished one-pager to send when they say yes', 'A daily list of who to write to next'] },
-  { id: 'leads', name: 'Fill your list', cta: 'Start with new people', price: '$500', blurb: 'For agencies that need new people to talk to, too.', main: true, tag: 'New people included',
+  { id: 'leads', name: 'Fill your list', cta: 'Start with new people', price: '$500', blurb: 'For agencies that need new people to talk to, too.',
     items: ['Everything in Work your list', 'Up to 25 new people a week who fit, and why they fit', "Their LinkedIn, and a checked work email when there's a good one", 'The right person to write to at companies you already know'] },
   { id: 'coaching', name: 'Work it with me', cta: 'Join a group', price: '$1,500', blurb: 'For agencies that want Tyler and a small group in their corner.',
     items: ['Everything in Fill your list', 'A 1:1 kickoff call to set your targeting and your voice', 'A weekly group call, with 10 agencies at most', 'Your real messages reviewed on the call', 'Help with the replies you get'] },
@@ -702,7 +702,7 @@ function freeStart() {
     h('p', { text: 'We read your website, work out who you serve best, and come up with something useful to send them. Everyone gets one.' }),
     field('free-url', 'Your website', url),
     h('details', { open: !!notes.value }, h('summary', { text: "Tell us something your website doesn't say" }), h('label', { for: 'free-notes', class: 'sr', text: 'Anything your website does not say' }), notes),
-    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary big' }, 'Show me an idea')));
+    h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary big' }, 'Show me what to send')));
 }
 // Everyone who hasn't paid lands here: their free idea first, then the plans.
 function viewFree() {
@@ -729,9 +729,10 @@ function viewFirstIdea(x) {
       h('div', { class: 'stack', style: 'gap:28px' },
         h('section', { class: 'match' },
           h('h2', { text: m?.total ? countText(m.total) + (m.total === 1 ? ' person fits' : ' people fit') + ' this right now.' : "Next, we find the people who'd want this." }),
-          m?.sample?.length ? h('ul', {}, m.sample.map((t) => h('li', { text: [t.role, t.industry, t.place].filter(Boolean).join(', ') }))) : h('p', { text: 'Up to 25 a week, with everything written for each one.' }),
-          h('button', { type: 'button', class: 'gold', onclick: () => startCheckout('leads') }, 'Meet them and write to them, $500 a month'),
-          h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('app') }, 'Write to people I already know, $300 a month'),
+          m?.sample?.length ? h('ul', {}, m.sample.map((t) => h('li', { text: [t.role, t.industry, t.place].filter(Boolean).join(', ') }))) : null,
+          h('p', { text: 'Start with people you already know. Add new ones when your list runs low.' }),
+          h('button', { type: 'button', class: 'gold', onclick: () => startCheckout('app') }, 'Write to people I already know, $300 a month'),
+          h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('leads') }, 'Meet new people too, $500 a month'),
           h('button', { type: 'button', class: 'ghost', onclick: () => startCheckout('coaching') }, 'Do it with a group and a coach, $1,500 a month'),
           h('p', { class: 'fine', text: 'Renews every month until you cancel, which you can do any time in Billing. Plan to keep at it, because a little every day is what works.' })),
         w?.brief?.summary ? h('section', { class: 'learned' }, h('h2', { text: 'What we learned about you' }), h('p', { text: w.brief.summary })) : null,
@@ -760,8 +761,7 @@ function viewPlans(standalone) {
       standalone ? h('p', { class: 'hand', text: 'Ready when you are.' }) : null,
       h('h1', { text: 'Choose your plan' }),
       h('p', { class: 'muted', style: 'font-size:15px', text: 'Plans renew every month until you cancel, which you can do any time in Billing. Plan to keep at it, because a little every day is what works. Payment is handled by Stripe.' })),
-    h('div', { class: 'plans' }, PLANS.map((pl) => planCard(pl, false))),
-    h('p', { class: 'faint', text: 'Interested in the mastermind? It is by invitation. Reply to your welcome email and Tyler will tell you more.' }));
+    h('div', { class: 'plans' }, PLANS.map((pl) => planCard(pl, false))));
 }
 
 // ---------- the app frame: sidebar on desktop, top bar and tab bar on phones ----------

@@ -160,7 +160,7 @@ Edit `app/config.js` and fill in the Project URL and publishable key from step 1
 ## 10. Test the whole flow
 
 1. Open `APP_URL` in a private window and sign up with a second email address. You should land on "See your first idea free", and me@tylerpigott.com should get a "New sign-up" email.
-2. In the private window, enter a website and press **Show me an idea**. You should get one idea, with buttons to start either plan.
+2. In the private window, enter a website and press **Show me what to send**. You should get one idea, with buttons to start either plan.
 3. Press **Do it with a group and a coach** and pay with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC.
 4. You come back to **Billing**, and within a few seconds it shows the plan. If it doesn't, check **Developers > Webhooks** in Stripe for a failed delivery, and **Edge Functions > stripe-webhook > Logs** in Supabase.
 5. In **Setup**, enter a website and press **Research my company**. Check what it learned, pick an idea, and press **Find my first prospects**. On one of them press **Write their outreach**, then **Make their one-pager**.
@@ -170,5 +170,5 @@ Edit `app/config.js` and fill in the Project URL and publishable key from step 1
 
 1. In Stripe, switch to live mode and repeat step 7 (products, secret key, portal, webhook). Live mode has its own IDs and secrets.
 2. Update the Supabase secrets `STRIPE_SECRET_KEY`, `STRIPE_PRICE_APP`, `STRIPE_PRICE_COACHING` and `STRIPE_WEBHOOK_SECRET` with the live values.
-3. Fill in the landing page's remaining placeholders (company name, privacy policy, terms, the mastermind line, why you built it).
+3. Fill in the landing page's remaining placeholders (company name, privacy policy, terms, why you built it).
 4. Move Supabase to a paid plan so the project never pauses.

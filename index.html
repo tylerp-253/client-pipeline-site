@@ -7,9 +7,9 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#EBCF86">
 <title>Pipeline Reps: stop waiting on referrals</title>
-<meta name="description" content="For marketing agencies. Pipeline Reps helps you write to the people you already know, finds new ones who fit, and makes something useful for each one. See your first idea free.">
+<meta name="description" content="For marketing agencies. Get messages written for the people you already know, and new ones who fit. Read them, send them, and start reaching out this week. See your first idea free.">
 <meta property="og:title" content="Stop waiting on referrals.">
-<meta property="og:description" content="Pipeline Reps helps you write to the people you already know, finds new ones who fit, and makes something useful for each one.">
+<meta property="og:description" content="For marketing agencies. Get messages written for the people you already know, and new ones who fit. Read them, send them, and start reaching out this week.">
 <meta property="og:url" content="https://pipelinereps.com/">
 <link rel="canonical" href="https://pipelinereps.com/">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -110,6 +110,22 @@ h1{margin:clamp(24px,3vw,36px) 0 0 -.04em;font-family:var(--display);font-stretc
 .beats li{border-top:2px solid var(--ink);padding-top:12px;font-size:17px;line-height:1.4}
 .beats b{display:block;font-size:19px}
 
+.from{display:flex;flex-direction:column;gap:16px;font-size:20px}
+.by{display:flex;align-items:center;gap:16px;font-size:16px;line-height:1.35}
+.by img{flex:none;width:72px;height:72px;border-radius:50%;object-fit:cover;object-position:50% 14%}
+.by .hand{font-size:28px;font-weight:400}
+
+/* the first month: three steps up */
+.steps-s{background:var(--mist)}
+.steps-s h2{max-width:12em}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:end;margin-top:-24px}
+.steps li{border-radius:10px;padding:clamp(22px,2.4vw,34px);display:flex;flex-direction:column;gap:12px;min-height:300px;background:#fff}
+.steps li:nth-child(2){min-height:380px;background:var(--folder)}
+.steps li:nth-child(3){min-height:460px;background:var(--deep);color:#fff}
+.steps .when{font-family:var(--display);font-stretch:104%;font-weight:800;font-size:clamp(30px,3.4vw,48px);line-height:1;letter-spacing:-.03em}
+.steps h3{font-size:20px;line-height:1.3}
+.steps li:nth-child(3) .when{color:var(--folder)}
+
 /* template vs real */
 .letter{border-radius:6px;padding:clamp(22px,2.6vw,34px);display:flex;flex-direction:column;gap:16px}
 .letter.bad{background:var(--mist);color:#3B4A43}.letter.good{border:2px solid var(--ink)}
@@ -158,6 +174,7 @@ footer a{color:var(--ink)}
 @media (max-width:760px){
   .top nav a.opt-link{display:none}
   .beats{grid-template-columns:1fr 1fr}
+  .steps{grid-template-columns:1fr;margin-top:36px}.steps li,.steps li:nth-child(n){min-height:0}
   .tabs{margin:0 calc(-1*var(--pad));padding:0 var(--pad)}
   .tabs button{padding:0 18px;min-height:48px;font-size:15px}
   .page{min-height:560px}
@@ -186,10 +203,10 @@ footer a{color:var(--ink)}
     <main>
     <h1>Stop waiting <br>on referrals.</h1>
     <div class="hero-row">
-      <p>For marketing agencies. Pipeline Reps helps you write to the people you already know, finds new ones who fit, and makes something useful for each one.</p>
+      <p>For marketing agencies. Get messages written for the people you already know, and new ones who fit. Read them, send them, and start reaching out this week.</p>
       <form class="site" action="app/" method="get">
         <label for="site">See your first idea free. What's your website?</label>
-        <div class="bar"><input id="site" name="site" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="youragency.com" required><button class="cta" type="submit">Show me an idea</button></div>
+        <div class="bar"><input id="site" name="site" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="youragency.com" required><button class="cta" type="submit">Show me what to send</button></div>
         <p class="fine">One free idea each. No card, just your work email.</p>
       </form>
     </div>
@@ -206,7 +223,7 @@ footer a{color:var(--ink)}
       <div class="folder">
         <div class="page" role="tabpanel" id="p0" aria-labelledby="t0" hidden>
           <div class="two">
-            <div class="stack"><h2>It learns your agency from your website.</h2>
+            <div class="stack"><h2>Start with your website, not a blank page.</h2>
               <p style="font-size:20px">Bright Harbor writes and designs websites for B2B companies whose product is hard to explain. Most clients come from cybersecurity.</p>
               <p class="muted small">Example. Bright Harbor is made up. You check what it learned and fix anything it got wrong.</p></div>
             <div class="stack" style="gap:10px"><p><b>Who do you want more of?</b></p>
@@ -220,25 +237,25 @@ footer a{color:var(--ink)}
             <div class="note"><p class="hand" style="font-size:22px;color:#8F1D17">Start with this one.</p>
               <h2 style="margin:8px 0 14px">The shortlist test</h2>
               <p style="font-size:20px">Their homepage next to two rivals, with the logos covered. Can a buyer tell them apart?</p></div>
-            <div class="stack" style="gap:20px"><h3>It comes up with something your customer would forward to their boss.</h3>
+            <div class="stack" style="gap:20px"><h3>Get something your customer would forward to their boss.</h3>
               <p><b>Why they'd want it.</b> Marketing keeps hearing "we need to stand out." This is something to show the CEO.</p>
               <p><b>The conversation it starts.</b> They ask what would set them apart. That's the work you sell.</p>
               <p class="muted small">Example. Yours comes from what you sell and who you serve.</p></div>
           </div>
         </div>
         <div class="page" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
-          <h2 style="margin-bottom:20px">It finds the people who'd care. You pick who hears from you.</h2>
+          <h2 style="margin-bottom:20px">Get up to 25 new people a week who fit. You pick who hears from you.</h2>
           <ul class="who">
             <li><span class="a"><b>Dana Okafor</b><br><span class="muted">VP of Marketing, Northlock</span></span><span class="b">Right size, sells through demos, and she runs the website.</span><span class="n">94</span></li>
             <li><span class="a"><b>Marcus Hale</b><br><span class="muted">Head of Marketing, Sentry Ridge</span></span><span class="b">Same market as your best clients.</span><span class="n">88</span></li>
             <li><span class="a"><b>Priya Raman</b><br><span class="muted">CMO, Palisade Cloud</span></span><span class="b">A little bigger than usual, but the same problem.</span><span class="n">81</span></li>
             <li><span class="a"><b>Owen Park</b><br><span class="muted">Founder, Keystone Audit</span></span><span class="b">Smaller team, and he makes the call himself.</span><span class="n">76</span></li>
           </ul>
-          <p class="muted small" style="margin-top:14px">Example people. The number is how closely each one matches your ideal client, out of 100.</p>
+          <p class="muted small" style="margin-top:14px">Example people. The number is how closely each one matches your ideal client, out of 100. New people come with the $500 plan.</p>
         </div>
         <div class="page" role="tabpanel" id="p3" aria-labelledby="t3">
           <div class="two">
-            <div class="stack" style="gap:24px"><h2>Every message starts from something real.</h2>
+            <div class="stack" style="gap:24px"><h2>Get an email that couldn't go to anyone else.</h2>
               <div class="clip"><p class="muted small" style="margin-bottom:10px">From Northlock's homepage</p>
                 <span class="circled">Security without compromise<svg viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="M362 18C330 6 180 2 60 9C14 12 4 26 5 42C6 62 40 73 150 75C270 77 372 72 393 50C404 36 384 14 300 7"/></svg></span>
                 <p style="margin-top:18px;font-size:17px">Two of their competitors could use this line word for word.</p></div>
@@ -273,9 +290,13 @@ footer a{color:var(--ink)}
 
 <section aria-labelledby="ride-h">
   <div class="wrap">
-    <div class="two" style="align-items:end">
+    <div class="two" style="align-items:start">
       <h2 class="big" id="ride-h">Get off the revenue rollercoaster.</h2>
-      <p style="font-size:20px">The service businesses that make money are the ones that put in a consistent effort. The ones that spin their wheels are waiting for business to come to them.</p>
+      <div class="from">
+        <p>I've talked about the revenue rollercoaster many times, because I keep seeing it. The service businesses that make money put in a consistent effort. The ones that spin their wheels wait for business to come to them.</p>
+        <p>I built Pipeline Reps to make that consistent effort a lot easier to keep up.</p>
+        <p class="by"><img src="img/tyler.jpg" width="900" height="1349" alt=""><span><b class="hand">Tyler</b><br><a href="#tyler">Tyler Pigott, founder</a></span></p>
+      </div>
     </div>
     <figure class="ride" id="ride">
       <svg viewBox="0 0 1200 400" preserveAspectRatio="none" role="img" aria-label="A sketch of two lines. One swings up and down like a rollercoaster. The other climbs slowly and steadily.">
@@ -295,7 +316,19 @@ footer a{color:var(--ink)}
   </div>
 </section>
 
-<section style="padding-top:0" aria-labelledby="tpl-h">
+<section class="steps-s" aria-labelledby="steps-h">
+  <div class="wrap">
+    <h2 class="big" id="steps-h">Reach about 60 people in your first month.</h2>
+    <ol class="steps">
+      <li><p class="when">Day one</p><h3>Your first messages are ready.</h3><p>Enter your website, check what it learned, and bring a few people you know. You'll have emails you can send today.</p></li>
+      <li><p class="when">Week one</p><h3>15 people have heard from you.</h3><p>That's three new people a day. The follow-ups are already written and waiting for their day.</p></li>
+      <li><p class="when">Month one</p><h3>About 60 people have heard from you.</h3><p>The ones who write back are your next conversations. Everyone else is on your list with a next step.</p></li>
+    </ol>
+    <p class="muted small" style="margin-top:24px">The math is three new people a day, five days a week. You do the sending, and who writes back depends on your list and your offer.</p>
+  </div>
+</section>
+
+<section aria-labelledby="tpl-h">
   <div class="wrap">
     <h2 class="big" id="tpl-h" style="max-width:13em;margin-bottom:56px">They can smell a template. So can you.</h2>
     <div class="two" style="align-items:start">
@@ -335,9 +368,9 @@ footer a{color:var(--ink)}
       <p class="sub" style="margin-top:24px;font-size:20px;max-width:26em">Slide it to your average project. This is plain arithmetic, not a promise. You still have to win the work, and you're good at that part.</p></div>
     <div><label for="worth" style="display:flex;justify-content:space-between;font-weight:600"><span>Average project</span><output id="worth-v" for="worth">$12,000</output></label>
       <input id="worth" type="range" min="2000" max="60000" step="1000" value="12000">
-      <p class="sum" id="months" style="margin-top:28px">24</p>
-      <p style="margin-top:12px;font-size:22px"><span id="mword">months</span> of Fill your list, paid for by one client.</p>
-      <p class="sub" style="margin-top:6px">That's <span id="amonths">40 months</span> of Work your list, or <span id="cmonths">8 months</span> with coaching.</p></div>
+      <p class="sum" id="months" style="margin-top:28px">40</p>
+      <p style="margin-top:12px;font-size:22px"><span id="mword">months</span> of Work your list, paid for by one client.</p>
+      <p class="sub" style="margin-top:6px">That's <span id="amonths">24 months</span> of Fill your list, or <span id="cmonths">8 months</span> with coaching.</p></div>
   </div>
 </section>
 
@@ -345,18 +378,17 @@ footer a{color:var(--ink)}
   <div class="wrap">
     <h2 class="big" id="price-h" style="margin-bottom:56px">Pick where you want to start.</h2>
     <div class="plans">
-      <div class="plan a"><h3>Work your list</h3><p class="price">$300<small> a month</small></p><p class="for">You have contacts. You don't know what to say to them.</p>
+      <div class="plan b"><h3>Work your list</h3><p class="price">$300<small> a month</small></p><p class="for">You have contacts. You don't know what to say to them.</p>
         <ul><li>Your list in one place, with how you know each person</li><li>An idea made for your type of customer</li><li>Emails, LinkedIn messages and a call opener for each person</li><li>A finished one-pager to send when they say yes</li><li>A daily list of who to write to next</li></ul>
-        <a class="cta" href="#site">See my first idea free</a></div>
-      <div class="plan b"><h3>Fill your list</h3><p class="price">$500<small> a month</small></p><p class="for">You need new people to talk to, too.</p>
-        <ul><li>Everything in Work your list</li><li>Up to 25 new people a week who fit, and why they fit</li><li>Their LinkedIn, and a checked work email when there's a good one</li><li>The right person to write to at companies you already know</li></ul>
         <a class="cta dark" href="#site">See my first idea free</a></div>
+      <div class="plan a"><h3>Fill your list</h3><p class="price">$500<small> a month</small></p><p class="for">You need new people to talk to, too.</p>
+        <ul><li>Everything in Work your list</li><li>Up to 25 new people a week who fit, and why they fit</li><li>Their LinkedIn, and a checked work email when there's a good one</li><li>The right person to write to at companies you already know</li></ul>
+        <a class="cta" href="#site">See my first idea free</a></div>
       <div class="plan a"><h3>Work it with me</h3><p class="price">$1,500<small> a month</small></p><p class="for">You want a coach and a small group in your corner.</p>
         <ul><li>Everything in Fill your list</li><li>A 1:1 kickoff call to set your targeting and your voice</li><li>A weekly group call, with 10 agencies at most</li><li>Your real messages reviewed on the call</li><li>Help with the replies you get</li></ul>
         <a class="cta" href="app/?plans=1">Join a group</a></div>
     </div>
     <p class="terms"><b>Renews every month until you cancel, and you can cancel any time.</b> But come in planning to stick with it. This works the way sales works: a little every day, over time. One good month won't do it, and neither will sitting and waiting.</p>
-    <p class="muted" style="margin-top:14px;font-size:16px">There's also a small mastermind for agency owners, by invitation.</p>
   </div>
 </section>
 
@@ -366,8 +398,6 @@ footer a{color:var(--ink)}
     <div class="say">
       <h2 class="big" id="ty-h" style="font-size:clamp(34px,4.2vw,58px)">I started my agency with $300.</h2>
       <p>I also had a young family and a mortgage.</p>
-      <p>I've talked about the revenue rollercoaster many times, because I keep seeing it. The service businesses that make money put in a consistent effort. The ones that spin their wheels wait for business to come to them.</p>
-      <p>I built Pipeline Reps to make that consistent effort a lot easier to keep up.</p>
       <ul class="facts">
         <li><b>2015</b><span>Started Lone Fir Creative with $300</span></li>
         <li><b>2018</b><span>Became StoryBrand Certified</span></li>
@@ -399,7 +429,7 @@ footer a{color:var(--ink)}
     <h2 class="big" id="end-h">You're good at the work. Let's go show people.</h2>
     <form class="site" action="app/" method="get">
       <label for="site2">See your first idea free. What's your website?</label>
-      <div class="bar"><input id="site2" name="site" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="youragency.com" required><button class="cta" type="submit">Show me an idea</button></div>
+      <div class="bar"><input id="site2" name="site" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="youragency.com" required><button class="cta" type="submit">Show me what to send</button></div>
       <p class="fine">One free idea each. No card, just your work email.</p>
     </form>
     <footer><span>Pipeline Reps is a product of Lone Fir Consulting LLC</span><a href="app/">Sign in</a><span>Results vary from agency to agency.</span></footer>
@@ -415,7 +445,7 @@ footer a{color:var(--ink)}
     t.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();show((i+d+tabs.length)%tabs.length,true);}});});
   show(3);
   var w=document.getElementById('worth'),n=function(x){return x<10&&x%1?x.toFixed(1):String(Math.round(x));};
-  function sum(){var v=+w.value,m=n(v/500),c=n(v/1500),a=n(v/300);
+  function sum(){var v=+w.value,m=n(v/300),c=n(v/1500),a=n(v/500);
     document.getElementById('worth-v').textContent='$'+v.toLocaleString('en-US');document.getElementById('months').textContent=m;
     document.getElementById('amonths').textContent=a+' months';document.getElementById('cmonths').textContent=c+(c==='1'?' month':' months');}
   w.addEventListener('input',sum);sum();
