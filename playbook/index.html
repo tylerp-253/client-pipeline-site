@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Warm List Playbook</title>
+<meta name="robots" content="noindex"><!-- remove at launch, along with the test checkout link below -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A $27 guide for marketing agencies. Write to past clients, old proposals and quiet contacts in 15 minutes a day.">
+<link rel="icon" href="../img/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,600..900&family=Kalam&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="../app/config.js"></script>
+<script>
+const SETTINGS = {
+  // TEST LINK: takes no real money. Swap in the live Stripe Payment Link before launch.
+  checkoutUrl: "https://buy.stripe.com/test_7sY8wPh0t9I8dG32J743S00",
+  metaPixelId: ""   // optional, for Meta ads; use the same id in thanks/index.html
+};
+</script>
+<style>
+:root{color-scheme:light;--ink:#10261D;--folder:#EBCF86;--tab:#D9B95F;--deep:#123A2B;--green:#0E6A48;--green-dark:#0A5238;--mist:#F3F5F0;--rule:#C7D1C9;--muted:#55675E;--red:#B3261E;--mark:#FFE066;--pad:clamp(20px,5.5vw,80px)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:18px/1.6 "Public Sans",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Arial,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.4vw,68px)}
+h2{font-size:clamp(31px,4.2vw,52px);max-width:19ch}
+h3{font-size:21px;line-height:1.2;letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit}
+.band{padding:clamp(56px,8vw,112px) var(--pad)}
+.in{max-width:1180px;margin:auto}
+.lead{font-size:clamp(18px,1.6vw,21px);max-width:58ch}
+.fine{font-size:15px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:14px 26px;border:0;border-radius:8px;background:var(--green);color:#fff;font:700 18px/1.25 "Public Sans",Arial,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.btn:hover{background:var(--green-dark)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+.hero{background:var(--folder);padding:28px var(--pad) clamp(56px,7vw,96px)}
+.logo img{display:block}.logo{margin-bottom:clamp(32px,5vw,64px)}
+.hero .cols{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:clamp(32px,5vw,80px);align-items:center}
+.hero .lead{margin:22px 0 28px}
+form{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{font-weight:700;font-size:16px;display:block}
+input{display:block;width:100%;height:52px;margin-top:6px;padding:0 14px;border:1.5px solid var(--muted);border-radius:8px;background:#fff;color:var(--ink);font:18px "Public Sans",Arial,sans-serif}
+input[aria-invalid=true]{border-color:var(--red)}
+form .btn,form .full{grid-column:1/-1}
+.err{color:var(--red);font-size:15px;font-weight:600;margin-top:4px}
+[hidden]{display:none!important}
+.under{margin-top:14px;font-size:15px}
+
+.art{width:100%;height:auto;display:block;max-width:500px;margin:auto}
+
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:44px}
+.pair h3{margin-bottom:16px}
+.mail{border-radius:10px;padding:clamp(20px,2.6vw,32px);height:calc(100% - 41px)}
+.mail p+p{margin-top:14px}
+.mail.old{background:var(--mist);color:var(--muted)}
+.mail.new{border:2px solid var(--ink)}
+.mail b{display:block;border-bottom:1px solid var(--rule);padding-bottom:12px;margin-bottom:14px}
+s{text-decoration-color:var(--red);text-decoration-thickness:2px}
+mark{background:var(--mark);color:inherit;padding:1px 3px}
+.pair+.fine{margin-top:18px}
+
+.buckets{background:var(--folder)}
+.files{list-style:none;margin:48px 0 0;padding:0}
+.files li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px 32px;align-items:baseline;padding:22px 0;border-top:2px solid var(--ink)}
+.files li:last-child{border-bottom:2px solid var(--ink)}
+.files h3{font-size:clamp(22px,2.4vw,29px)}
+
+.inside{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px clamp(24px,3.5vw,52px);margin-top:48px}
+.inside div{border-top:2px solid var(--ink);padding-top:18px}
+.inside p{margin-top:8px}
+.mid{margin-top:48px}
+
+.doubts{background:var(--mist)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(24px,3.5vw,52px);margin-top:44px}
+.three p{margin-top:10px}
+
+.who{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,96px);align-items:center}
+.who p{margin-top:18px}
+.who img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 25%;border-radius:14px;display:block}
+.sig{font:30px/1 Kalam,cursive}
+
+.faq{border-top:1px solid var(--rule)}
+details{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700;padding:20px 0;min-height:44px}
+details p{padding:0 0 22px;max-width:66ch}
+.faq h2{margin-bottom:28px}
+
+.end{background:var(--deep);color:#fff}
+.end .lead{margin:22px 0 32px}
+.end .btn{background:var(--folder);color:var(--ink)}
+.end .btn:hover{background:var(--tab)}
+.end :focus-visible{outline-color:#fff}
+footer{padding:28px var(--pad);font-size:15px;color:var(--muted)}
+footer .in{display:flex;flex-wrap:wrap;gap:8px 28px}
+
+@media(max-width:860px){
+ .hero .cols,.pair,.who{grid-template-columns:minmax(0,1fr)}
+ .inside,.three{grid-template-columns:minmax(0,1fr)}
+ .files li{grid-template-columns:minmax(0,1fr)}
+ .mail{height:auto}
+ .art{max-width:400px}
+}
+@media(max-width:480px){form{grid-template-columns:minmax(0,1fr);padding:18px}body{font-size:17px}.mid .btn,.end .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="in">
+  <div class="logo"><img src="../img/logo.svg" width="230" height="32" alt="Pipeline Reps"></div>
+  <div class="cols">
+    <div>
+      <h1>You don't have a lead problem. You have a quiet list.</h1>
+      <p class="lead">The Warm List Playbook shows marketing agencies how to restart conversations with past clients, old proposals and forgotten contacts, in 15 minutes a day.</p>
+      <form id="buy" novalidate>
+        <div><label for="first-name">First name</label><input id="first-name" name="first_name" autocomplete="given-name" maxlength="80" required aria-describedby="name-err"><p class="err" id="name-err" hidden>Please add your first name.</p></div>
+        <div><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="200" required aria-describedby="email-err"><p class="err" id="email-err" hidden>Please check your email address.</p></div>
+        <div hidden><label for="company">Leave this empty</label><input id="company" name="company" tabindex="-1" autocomplete="off"></div>
+        <button class="btn" type="submit">Get the playbook for $27</button>
+        <p class="fine full">You'll also get a few short emails from me. Unsubscribe any time.</p>
+      </form>
+      <p class="under">One payment. Download the PDF right after checkout.</p>
+    </div>
+    <svg class="art" viewBox="0 0 480 560" role="img" aria-label="The Warm List Playbook guide and its weekly tracker, tucked into a folder">
+      <g transform="rotate(7 330 220)">
+        <path d="M214 58h226v360H214z" fill="#10261D" opacity=".14" transform="translate(8 10)"/>
+        <path d="M214 58h226v360H214z" fill="#fff"/>
+        <text x="306" y="92" font-family="Archivo,Arial" font-weight="800" font-size="17" fill="#10261D">Weekly tracker</text>
+        <g stroke="#C7D1C9" stroke-width="1.5"><path d="M234 112h186M234 150h186M234 188h186M234 226h186M234 264h186M234 302h186"/></g>
+        <g font-family="Public Sans,Arial" font-size="13" font-weight="700" fill="#55675E"><text x="234" y="136">Mon</text><text x="234" y="174">Tue</text><text x="234" y="212">Wed</text><text x="234" y="250">Thu</text><text x="234" y="288">Fri</text></g>
+        <g fill="none" stroke="#10261D" stroke-width="1.6" id="boxes"></g>
+        <g fill="none" stroke="#0E6A48" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" id="ticks"></g>
+      </g>
+      <g transform="rotate(-5 170 260)">
+        <path d="M44 66h258v380H44z" fill="#10261D" opacity=".18" transform="translate(9 11)"/>
+        <path d="M44 66h258v380H44z" fill="#123A2B"/>
+        <path d="M44 66h12v380H44z" fill="#0A2A1E"/>
+        <g font-family="Archivo,Arial" font-weight="800" font-size="42" letter-spacing="-1.2" fill="#fff"><text x="78" y="142">The</text><text x="78" y="190">Warm List</text><text x="78" y="238">Playbook</text></g>
+        <g font-family="Public Sans,Arial" font-size="15.5" fill="#EBCF86"><text x="78" y="276">For marketing agencies</text><text x="78" y="298">tired of waiting on referrals</text></g>
+      </g>
+      <path d="M20 372q0-14 14-14h132q11 0 16 10l10 18h254q14 0 14 14v134q0 16-16 16H36q-16 0-16-16z" fill="#10261D" opacity=".16" transform="translate(0 9)"/>
+      <path d="M20 372q0-14 14-14h132q11 0 16 10l10 18h254q14 0 14 14v134q0 16-16 16H36q-16 0-16-16z" fill="#D9B95F"/>
+      <path d="M21 372q0-13 13-13h132q10 0 15 9l11 19h254q13 0 13 13" fill="none" stroke="#F4E0A8" stroke-width="2"/>
+      <text x="42" y="388" font-family="Kalam,cursive" font-size="21" fill="#10261D">People I know</text>
+      <g font-family="Public Sans,Arial" font-size="17" font-weight="600" fill="#10261D"><text x="42" y="440">Past clients</text><text x="42" y="470">Old proposals</text><text x="42" y="500">Good conversations</text><text x="252" y="440">Event contacts</text><text x="252" y="470">Referral partners</text></g>
+    </svg>
+  </div>
+</div></header>
+
+<main>
+<section class="band"><div class="in">
+  <h2>"Just checking in" gives them nothing to answer.</h2>
+  <div class="pair">
+    <div><h3>What most of us send</h3><div class="mail old">
+      <b>Subject: Checking in</b>
+      <p>Hi Dana,</p><p><s>Just checking in</s> to see if you'd had any more thoughts on the proposal I sent over.</p><p><s>I'd love to hop on a quick call</s> and tell you what we've been up to. <s>Do you have 15 minutes this week?</s></p></div></div>
+    <div><h3>What the playbook has you send</h3><div class="mail new">
+      <b>Subject: Still thinking about Northlock</b>
+      <p>Hi Dana,</p><p>I know the timing wasn't right back in March. I went through your demo request today the way a first-time buyer would, and <mark>found two spots where I think good leads give up. The first is the ten-question form.</mark></p><p>I can put both on one page, with a fix for each. Want to see it?</p></div></div>
+  </div>
+  <p class="fine">Example. Dana and Northlock are made up. Look first, and only say what you really found.</p>
+</div></section>
+
+<section class="band buckets"><div class="in">
+  <h2>Your next conversation is probably with someone you know.</h2>
+  <p class="lead" style="margin-top:20px">You'll sort your contacts into five groups and pull up to 50 real names. Set aside about 20 minutes for it.</p>
+  <ul class="files">
+    <li><h3>Past clients</h3><p>They were happy with the work, then things went quiet.</p></li>
+    <li><h3>Old proposals</h3><p>You sent a price and never got a real answer.</p></li>
+    <li><h3>Good conversations</h3><p>You both meant to follow up. Neither of you did.</p></li>
+    <li><h3>Event contacts</h3><p>You met, you liked them, and the business card is still in a drawer.</p></li>
+    <li><h3>Referral partners</h3><p>They used to send you work, and you haven't talked in a while.</p></li>
+  </ul>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Read it today. Write to someone today.</h2>
+  <div class="inside">
+    <div><h3>12 messages you can adapt</h3><p>Email and LinkedIn openers for all five groups. Each one is under 90 words.</p></div>
+    <div><h3>3 follow-ups and what to say next</h3><p>Follow-ups under 60 words, plus answers for six kinds of reply, from "sure, send it" to "who is this again?"</p></div>
+    <div><h3>The value-first rule</h3><p>Five quick things to look for on someone's website, and a finished one-page example they'd forward to their boss.</p></div>
+    <div><h3>The warm list audit</h3><p>A short exercise that gets the names out of your inbox and onto one list.</p></div>
+    <div><h3>A 15-minute daily rhythm</h3><p>You start with three people a day and build to five, with a way to keep going when client work gets busy.</p></div>
+    <div><h3>A printable weekly tracker</h3><p>See who you wrote to, who's due next, and who wrote back.</p></div>
+  </div>
+  <p class="mid"><a class="btn" href="#buy">Get the playbook for $27</a></p>
+</div></section>
+
+<section class="band doubts"><div class="in">
+  <h2>If you're thinking one of these, you're not alone.</h2>
+  <div class="three">
+    <div><h3>"I don't have time to sell."</h3><p>That's why it's 15 minutes. Write your messages, then get back to client work. A little every day beats one big push every quarter.</p></div>
+    <div><h3>"I don't want to sound salesy."</h3><p>Good. You'll lead with something useful you noticed about their business, in your own words.</p></div>
+    <div><h3>"My list isn't very big."</h3><p>Start with five names. Most of us know more people than we think once we look through old email and LinkedIn.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in who">
+  <img src="../img/tyler.jpg" alt="Tyler Pigott, smiling, seated at a wooden table" width="900" height="1349" loading="lazy">
+  <div>
+    <h2>They said no four times. I pitched a fifth.</h2>
+    <p>I was at a startup, pitching high-profile investors. The fifth time, they said yes.</p>
+    <p>For me, sales has always been "I want to eat in six months." So I put the work in now.</p>
+    <p>I did that with the DJ company I started in high school, and again selling a new drink into corner stores and gyms. Then I started an agency at the end of 2014, grew it to nearly 40 people, and sold it to Hawke Media in 2023.</p>
+    <p><b>Those were my reps. This playbook helps you put in yours, with people who already know your name.</b></p>
+    <p class="sig">Tyler</p>
+    <p class="fine" style="margin-top:4px">Tyler Pigott, founder of Pipeline Reps</p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+  <div class="faq" style="border:0"><h2>Fair questions.</h2>
+  <div class="faq">
+  <details open><summary>What do I get for $27?</summary><p>The Warm List Playbook as a PDF, with the messages, the follow-ups and a printable weekly tracker. You pay once and it's yours to keep.</p></details>
+  <details><summary>Who is it for?</summary><p>Marketing agency owners and the people who sell for them. If you've worked with clients before and you're tired of waiting on referrals, it's for you. If you're brand new and don't know anyone yet, it's not the best place to start.</p></details>
+  <details><summary>Do I need Pipeline Reps to use it?</summary><p>No. Everything in the guide works with your own email, LinkedIn and the printed tracker. Pipeline Reps is our app that does the prep work for you, if you decide you want that later.</p></details>
+  </div></div>
+</div></section>
+
+<section class="band end"><div class="in">
+  <h2>Pick one person. Start today.</h2>
+  <p class="lead">You already know each other. The playbook helps you figure out what to say.</p>
+  <a class="btn" href="#buy">Get the playbook for $27</a>
+</div></section>
+</main>
+
+<footer><div class="in"><span>Pipeline Reps is a product of Lone Fir Consulting LLC</span><span>Results vary from agency to agency.</span><a href="../privacy/">Privacy policy</a></div></footer>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+
+  // tracker drawing: 5 boxes a day, first two days ticked
+  let boxes = "", ticks = "";
+  for (let d = 0; d < 5; d++) for (let i = 0; i < 5; i++) {
+    const x = 284 + i * 28, y = 122 + d * 38;
+    boxes += `<rect x="${x}" y="${y}" width="17" height="17" rx="3"/>`;
+    if (d < 2) ticks += `<path d="M${x + 3} ${y + 9}l4 5 9-12"/>`;
+  }
+  $("boxes").innerHTML = boxes;
+  $("ticks").innerHTML = ticks;
+
+  if (SETTINGS.metaPixelId) {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+    fbq("init", SETTINGS.metaPixelId); fbq("track", "PageView");
+  }
+
+  document.querySelectorAll('a[href="#buy"]').forEach(a => a.addEventListener("click", e => {
+    e.preventDefault();
+    $("buy").scrollIntoView({ block: "center" });
+    $("first-name").focus({ preventScroll: true });
+  }));
+
+  const form = $("buy"), button = form.querySelector("button");
+  const check = (input, error, ok) => {
+    $(error).hidden = ok;
+    input.setAttribute("aria-invalid", String(!ok));
+    return ok;
+  };
+  const nameOk  = () => check($("first-name"), "name-err", $("first-name").value.trim() !== "");
+  const emailOk = () => check($("email"), "email-err", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim()));
+  $("first-name").addEventListener("input", () => { if (!$("name-err").hidden) nameOk(); });
+  $("email").addEventListener("input", () => { if (!$("email-err").hidden) emailOk(); });
+
+  // Coming back from checkout with the Back button: make the form usable again.
+  addEventListener("pageshow", () => { button.disabled = false; button.textContent = "Get the playbook for $27"; });
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const n = nameOk(), m = emailOk();
+    if (!n || !m) { (n ? $("email") : $("first-name")).focus(); return; }
+
+    button.disabled = true;
+    button.textContent = "Taking you to checkout";
+    // The id ties this form entry to the payment. It never carries personal details.
+    const id = crypto.randomUUID();
+    // A slow or failed save never blocks the sale.
+    await Promise.race([
+      fetch(window.CP_CONFIG.supabaseUrl + "/functions/v1/playbook", {
+        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "lead", id, first_name: $("first-name").value.trim(), email: $("email").value.trim(), company: $("company").value })
+      }).catch(() => {}),
+      new Promise(done => setTimeout(done, 3000))
+    ]);
+    if (window.fbq) fbq("track", "InitiateCheckout", { value: 27, currency: "USD" });
+    location.href = SETTINGS.checkoutUrl + "?client_reference_id=" + id;
+  });
+}
+</script>
+</body>
+</html>

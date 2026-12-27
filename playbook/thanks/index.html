@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your playbook is ready</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../img/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,600..900&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="../../app/config.js"></script>
+<script>const SETTINGS = { metaPixelId: "" };</script>
+<style>
+:root{color-scheme:light;--ink:#10261D;--folder:#EBCF86;--deep:#123A2B;--green:#0E6A48;--muted:#55675E;--pad:clamp(20px,5.5vw,80px)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:18px/1.6 "Public Sans",Arial,sans-serif}
+h1,h2{font-family:Archivo,Arial,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6.4vw,80px)}
+h2{font-size:clamp(30px,4vw,48px);max-width:20ch}
+p{margin:20px 0 0;max-width:58ch}
+section,header{padding:clamp(48px,7vw,96px) var(--pad)}
+header{background:var(--folder);padding-top:28px}
+.in{max-width:1180px;margin:auto}
+.logo img{display:block}.logo{margin-bottom:clamp(32px,5vw,64px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:14px 26px;border-radius:8px;background:var(--green);color:#fff;font-weight:700;line-height:1.25;text-decoration:none;text-align:center;margin-top:30px}
+.files{display:flex;flex-wrap:wrap;gap:12px;max-width:none}.files .btn{margin:0}.second{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.free{background:var(--deep);color:#fff}
+.free .btn{background:var(--folder);color:var(--ink)}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+ol{list-style:none;counter-reset:n;margin:36px 0 0;padding:0}
+li{border-top:2px solid var(--ink);padding:18px 0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:4px 32px}
+li:last-child{border-bottom:2px solid var(--ink)}
+footer{padding:28px var(--pad);font-size:15px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:700px){li{grid-template-columns:minmax(0,1fr)}.btn{width:100%}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="logo"><img src="../../img/logo.svg" width="230" height="32" alt="Pipeline Reps"></div>
+  <h1 id="title">Getting your playbook.</h1>
+  <p id="message" role="status">This takes a second or two.</p>
+  <p class="files" id="files" hidden><a class="btn" id="guide">Download the playbook</a><a class="btn second" id="tracker">Download the tracker</a></p>
+</div></header>
+<section><div class="in">
+  <h2>Do this first. Pick five people.</h2>
+  <ol>
+    <li><strong>Open your sent email</strong><span>Look for old proposals and past clients you haven't talked to in a while.</span></li>
+    <li><strong>Write down five names</strong><span>People who'd recognize yours. Don't overthink it.</span></li>
+    <li><strong>Write to the easiest one today</strong><span>Find the message in the guide that fits how you know them, then make it yours.</span></li>
+  </ol>
+  <p>You've got this.</p>
+</div></section>
+<section class="free"><div class="in">
+  <h2>Want something useful to send them?</h2>
+  <p>Enter your agency's website at Pipeline Reps. You'll get one idea made for your agency, and see how many people fit. It's free, with no card. All you need is your work email.</p>
+  <a class="btn" href="https://pipelinereps.com/#site">Show me what to send</a>
+</div></section>
+<footer><div class="in">Pipeline Reps is a product of Lone Fir Consulting LLC</div></footer>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const say = (title, message) => { $("title").textContent = title; $("message").textContent = message; };
+  const session = new URLSearchParams(location.search).get("session_id");
+
+  if (SETTINGS.metaPixelId) {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+    fbq("init", SETTINGS.metaPixelId); fbq("track", "PageView");
+  }
+  // Counts a sale once per payment, so a refresh doesn't report it twice.
+  const countSale = () => {
+    if (!window.fbq) return;
+    try { if (localStorage.getItem("wlp-purchase") === session) return; localStorage.setItem("wlp-purchase", session); } catch {}
+    fbq("track", "Purchase", { value: 27, currency: "USD" });
+  };
+
+  const load = async () => {
+    if (!session) return say("Looking for your playbook?", "Open the link in the email we sent after you bought it. Can't find it? Write to me@tylerpigott.com and I'll sort it out.");
+    try {
+      const res = await fetch(window.CP_CONFIG.supabaseUrl + "/functions/v1/playbook", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "download", session_id: session })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      $("guide").href = data.guide; $("tracker").href = data.tracker;
+      $("files").hidden = false;
+      say("Your playbook is ready.", "Thank you. Download it now and save it somewhere you'll see it tomorrow morning.");
+      countSale();
+    } catch {
+      say("We couldn't open your download.", "Refresh this page to try again. If that doesn't work, write to me@tylerpigott.com and I'll send it to you.");
+    }
+  };
+  load();
+}
+</script>
+</body>
+</html>

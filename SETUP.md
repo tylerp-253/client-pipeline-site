@@ -129,7 +129,7 @@ In Supabase, **Edge Functions > Secrets**, add:
 
 Supabase gives the functions your project URL and secret key automatically.
 
-### Deploy the five functions
+### Deploy the six functions
 
 **From the dashboard:** **Edge Functions > Deploy a new function > Via Editor**. Create each one with exactly these names, paste the matching file from this repository, and click **Deploy**:
 
@@ -140,6 +140,7 @@ Supabase gives the functions your project URL and secret key automatically.
 | `billing-portal` | `supabase/functions/billing-portal/index.ts` |
 | `stripe-webhook` | `supabase/functions/stripe-webhook/index.ts` |
 | `notify` | `supabase/functions/notify/index.ts` |
+| `playbook` | `supabase/functions/playbook/index.ts` |
 
 Then open each function's settings and turn **Verify JWT off**. Each function checks the signed-in person itself (or, for the webhook, Stripe's signature), and the platform check would block the webhook entirely.
 
@@ -151,7 +152,7 @@ npx supabase link --project-ref YOUR-PROJECT-REF
 npx supabase functions deploy
 ```
 
-`supabase/config.toml` already turns JWT verification off for all five.
+`supabase/config.toml` already turns JWT verification off for all six.
 
 ## 9. Connect the app
 
@@ -165,6 +166,18 @@ Edit `app/config.js` and fill in the Project URL and publishable key from step 1
 4. You come back to **Billing**, and within a few seconds it shows the plan. If it doesn't, check **Developers > Webhooks** in Stripe for a failed delivery, and **Edge Functions > stripe-webhook > Logs** in Supabase.
 5. In **Setup**, enter a website and press **Research my company**. Check what it learned, pick an idea, and press **Find my first prospects**. On one of them press **Write their outreach**, then **Make their one-pager**.
 6. In **Billing**, open **Manage billing** and cancel. The app should lock again and show the plans.
+
+## The $27 guide
+
+1. In Supabase, open **Storage > guides** (the migration creates it, private) and upload `The-Warm-List-Playbook.pdf` and `Warm-List-Tracker.pdf` with exactly those names. Never add them to this repository: it's public.
+2. In Stripe, the product is "The Warm List Playbook", one time, **$27**. Its **Payment Link** needs:
+   - metadata `plan` = `warm-list-playbook`, or the guide won't be delivered
+   - cards only, so every payment clears right away
+   - after payment, redirect to `https://pipelinereps.com/playbook/thanks/?session_id={CHECKOUT_SESSION_ID}`
+3. Put the link in `SETTINGS.checkoutUrl` in `playbook/index.html`.
+4. Everyone who starts checkout is in the `guide_orders` table. `paid_at` is filled in once they've paid.
+
+To launch: do steps 2 and 3 again in live mode, once the app's own live keys and webhook are set (section 11), and remove the `noindex` line from `playbook/index.html`.
 
 ## 11. Going live
 

@@ -123,6 +123,14 @@ export async function handler(req: Request): Promise<Response> {
         if (obj.mode === 'subscription' && obj.subscription) {
           const sub = await getSubscription(typeof obj.subscription === 'string' ? obj.subscription : obj.subscription.id);
           await syncSubscription(sub, obj.client_reference_id);
+        } else if (obj.mode === 'payment' && obj.metadata?.plan === 'warm-list-playbook') {
+          // The $27 guide. The playbook function checks the payment itself, so it
+          // only needs the id. If it fails we return a 500 and Stripe tries again.
+          const res = await fetch(`${SUPABASE_URL}/functions/v1/playbook`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'deliver', session_id: obj.id }),
+          });
+          if (!res.ok) throw new Error(`Playbook delivery failed: ${res.status} ${await res.text()}`);
         }
         break;
       case 'customer.subscription.created':
