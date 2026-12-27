@@ -4,6 +4,12 @@
 //   { action: "download", session_id }         the thank-you page: short-lived download links
 //   { action: "deliver", session_id }          stripe-webhook, after payment: records the sale
 //                                              and emails the buyer, once
+//   { action: "send_due" }                     the database's hourly job: sends the follow-up
+//                                              emails that are due (emails.ts has the words)
+//   ?unsubscribe=<id>                          the unsubscribe page, or the button in an inbox
+//
+// The follow-up emails stay off until guide_email_settings.live is true. While
+// they're off, buyers get the plain delivery email below and nothing else.
 //
 // "download" and "deliver" ask Stripe whether that checkout was really paid, so
 // nobody needs to be signed in. The PDFs sit in the private "guides" bucket and
@@ -13,6 +19,8 @@
 // Optional: ADMIN_EMAIL, ALLOWED_ORIGIN.
 //
 // Deploy with JWT verification turned OFF.
+
+import { render } from './emails.ts';
 
 // ---------- shared helpers (repeated in each function so each file stands alone) ----------
 
@@ -59,15 +67,17 @@ function fail(status: number, error: string, message: string): Response {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-async function sendEmail(to: string, subject: string, text: string, replyTo?: string): Promise<void> {
+type Extra = { html?: string; name?: string; headers?: Record<string, string>; once?: string };
+
+async function sendEmail(to: string, subject: string, text: string, replyTo?: string, extra: Extra = {}): Promise<void> {
   const key = Deno.env.get('RESEND_API_KEY'), from = Deno.env.get('NOTIFY_FROM');
   const address = from?.match(/<([^>]+)>/)?.[1] ?? from; // the name people see always matches the app
   if (!key || !from) throw Object.assign(new Error('Email is not set up'), { code: 'not_configured' });
-  const html = text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>').replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')}</p>`).join('');
+  const html = extra.html ?? text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>').replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')}</p>`).join('');
   const res = await fetch(Deno.env.get('RESEND_API_URL') || 'https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `Pipeline Reps <${address}>`, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(extra.once ? { 'Idempotency-Key': extra.once } : {}) },
+    body: JSON.stringify({ from: `${extra.name ?? 'Pipeline Reps'} <${address}>`, to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}), ...(extra.headers ? { headers: extra.headers } : {}) }),
   });
   if (!res.ok) {
     console.error('Resend error', res.status, (await res.text()).slice(0, 500));
@@ -127,10 +137,68 @@ async function recordSale(s: any): Promise<void> {
   await orders('POST', 'on_conflict=session_id', sale, 'resolution=ignore-duplicates,return=minimal');
 }
 
+// deno-lint-ignore no-explicit-any
+async function rpc(name: string, args: unknown): Promise<any[]> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers: serverHeaders(), body: JSON.stringify(args) });
+  if (!res.ok) throw new Error(`${name} failed: ${res.status} ${await res.text()}`);
+  return await res.json();
+}
+
+const adminEmail = () => Deno.env.get('ADMIN_EMAIL') || 'me@tylerpigott.com';
+
+type Person = { person_id: string; email: string; first_name: string | null; address: string | null };
+
+async function sendSequenceEmail(day: number, p: Person, download?: string): Promise<void> {
+  const page = new URL(`/playbook/unsubscribe/?id=${p.person_id}`, Deno.env.get('APP_URL')).href;
+  const mail = render(day, { firstName: p.first_name, download, unsubscribe: page, address: p.address });
+  await sendEmail(p.email, mail.subject, mail.text, adminEmail(), {
+    html: mail.html,
+    name: 'Tyler at Pipeline Reps',
+    once: `guide-${p.person_id}-${day}`,
+    headers: {
+      'List-Unsubscribe': `<${SUPABASE_URL}/functions/v1/playbook?unsubscribe=${p.person_id}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  });
+}
+
+async function sendDue(): Promise<{ sent: number; failed: number }> {
+  const due = await rpc('guide_email_claim', { p_limit: 50 });
+  let sent = 0, failed = 0;
+  for (const p of due) {
+    try {
+      await sendSequenceEmail(p.day, p);
+      sent++;
+    } catch (e) {
+      failed++;
+      console.error('Guide email failed', p.person_id, p.day, e);
+      // Take the mark off so the next run tries again.
+      await fetch(`${SUPABASE_URL}/rest/v1/guide_email_sends?person_id=eq.${p.person_id}&day=eq.${p.day}`, { method: 'DELETE', headers: serverHeaders() }).catch(console.error);
+    }
+    await new Promise((r) => setTimeout(r, 250)); // stay under Resend's rate limit
+  }
+  return { sent, failed };
+}
+
+async function unsubscribe(id: string): Promise<void> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/guide_email_people?id=eq.${id}&unsubscribed_at=is.null`, {
+    method: 'PATCH', headers: serverHeaders({ Prefer: 'return=minimal' }), body: JSON.stringify({ unsubscribed_at: new Date().toISOString() }),
+  });
+  if (!res.ok) throw new Error(`Unsubscribe failed: ${res.status} ${await res.text()}`);
+}
+
 export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors() });
   if (req.method !== 'POST') return fail(405, 'method_not_allowed', 'Use POST.');
   try {
+    // Inboxes post here directly, with a form body, so the id is in the address.
+    const leaving = new URL(req.url).searchParams.get('unsubscribe');
+    if (leaving !== null) {
+      if (!UUID.test(leaving)) return fail(400, 'bad_link', 'That link is incomplete.');
+      await unsubscribe(leaving);
+      return reply(200, { unsubscribed: true });
+    }
+
     let body: Record<string, unknown> = {};
     try { body = await req.json(); } catch { /* handled below */ }
 
@@ -143,6 +211,8 @@ export async function handler(req: Request): Promise<Response> {
       await orders('POST', 'on_conflict=id', { id, first_name: first, email }, 'resolution=ignore-duplicates,return=minimal');
       return reply(200, { saved: true });
     }
+
+    if (body?.action === 'send_due') return reply(200, await sendDue());
 
     if (body?.action === 'download' || body?.action === 'deliver') {
       const session = await paidSession(body.session_id);
@@ -161,13 +231,16 @@ export async function handler(req: Request): Promise<Response> {
       try {
         const link = new URL(`/playbook/thanks/?session_id=${session.id}`, Deno.env.get('APP_URL')).href;
         const first = mine[0].first_name;
-        await sendEmail(to, 'Your copy of The Warm List Playbook',
+        // The guide always goes out, even if the follow-up emails can't be started.
+        const [person] = await rpc('guide_email_start', { p_session: session.id }).catch((e) => { console.error(e); return []; });
+        if (person) await sendSequenceEmail(0, { ...person, email: to, first_name: first }, link);
+        else await sendEmail(to, 'Your copy of The Warm List Playbook',
           `Hi${first ? ` ${first}` : ''},\n\n` +
           `Your playbook is here:\n${link}\n\n` +
           'Keep this email. The link works any time you need to download it again.\n\n' +
           "Before you read it, write down five people you already know. Pick the easiest one and write to them today. You've got this.\n\n" +
           'If you get stuck, just reply. It comes straight to me.\n\nTyler',
-          Deno.env.get('ADMIN_EMAIL') || 'me@tylerpigott.com');
+          adminEmail());
       } catch (e) {
         await orders('PATCH', `session_id=eq.${session.id}`, { emailed_at: null }, 'return=minimal').catch(() => {});
         throw e;

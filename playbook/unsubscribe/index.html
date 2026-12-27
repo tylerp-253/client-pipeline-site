@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unsubscribe: Pipeline Reps</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../img/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Public+Sans:wght@400;700&display=swap" rel="stylesheet">
+<script src="../../app/config.js"></script>
+<style>
+body{margin:0;min-height:100vh;background:#EBCF86;color:#10261D;font:18px/1.6 "Public Sans",Arial,sans-serif}
+main{padding:28px clamp(20px,5.5vw,80px) 80px}
+img{display:block;margin-bottom:clamp(32px,5vw,64px)}
+h1{font:800 clamp(40px,6.4vw,80px)/1.05 Archivo,Arial,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+p{margin:20px 0 0;max-width:58ch}
+button{min-height:56px;margin-top:30px;padding:14px 26px;border:0;border-radius:8px;background:#0E6A48;color:#fff;font:700 18px/1.25 "Public Sans",Arial,sans-serif;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <img src="../../img/logo.svg" width="230" height="32" alt="Pipeline Reps">
+  <h1 id="title">Stop these emails?</h1>
+  <p id="message" role="status">You'll stop getting the emails that follow The Warm List Playbook. Your download link keeps working.</p>
+  <button id="stop" type="button">Unsubscribe</button>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const say = (title, message) => { $("title").textContent = title; $("message").textContent = message; };
+  const id = new URLSearchParams(location.search).get("id");
+  const incomplete = () => { $("stop").hidden = true; say("That link is incomplete.", "Open the unsubscribe link in the email again, or write to me@tylerpigott.com and I'll take you off the list."); };
+  if (!id) incomplete();
+  // A button, not automatic, because some inboxes open every link to check it.
+  $("stop").onclick = async () => {
+    $("stop").disabled = true;
+    try {
+      const res = await fetch(window.CP_CONFIG.supabaseUrl + "/functions/v1/playbook?unsubscribe=" + encodeURIComponent(id), { method: "POST" });
+      if (res.status === 400) return incomplete();
+      if (!res.ok) throw 0;
+      $("stop").hidden = true;
+      say("You're unsubscribed.", "You won't get any more of these emails. Keep the guide, and good luck with your list.");
+    } catch {
+      $("stop").disabled = false;
+      say("That didn't work.", "Try the button again, or write to me@tylerpigott.com and I'll take you off the list.");
+    }
+  };
+}
+</script>
+</body>
+</html>
