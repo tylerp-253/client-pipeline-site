@@ -140,6 +140,7 @@ Supabase gives the functions your project URL and secret key automatically.
 | `billing-portal` | `supabase/functions/billing-portal/index.ts` |
 | `stripe-webhook` | `supabase/functions/stripe-webhook/index.ts` |
 | `notify` | `supabase/functions/notify/index.ts` |
+| `coach-emails` | `supabase/functions/coach-emails/index.ts` and `counting.ts` |
 | `playbook` | `supabase/functions/playbook/index.ts` |
 
 Then open each function's settings and turn **Verify JWT off**. Each function checks the signed-in person itself (or, for the webhook, Stripe's signature), and the platform check would block the webhook entirely.
@@ -152,7 +153,7 @@ npx supabase link --project-ref YOUR-PROJECT-REF
 npx supabase functions deploy
 ```
 
-`supabase/config.toml` already turns JWT verification off for all six.
+`supabase/config.toml` already turns JWT verification off for all of them.
 
 ## 9. Connect the app
 
@@ -178,6 +179,23 @@ Edit `app/config.js` and fill in the Project URL and publishable key from step 1
 4. Everyone who starts checkout is in the `guide_orders` table. `paid_at` is filled in once they've paid.
 
 To launch: do steps 2 and 3 again in live mode, once the app's own live keys and webhook are set (section 11), and remove the `noindex` line from `playbook/index.html`.
+
+## The coach emails
+
+People with access get a weekday reminder at 7 in the morning and a Friday note at 3, their own time. Nothing goes out unless this schedule is on. In the SQL Editor, with your own project's address:
+
+```sql
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+select cron.schedule('coach-emails', '12 * * * *',
+  $$select private.start_email_run('https://YOUR-PROJECT-REF.supabase.co/functions/v1/coach-emails')$$);
+```
+
+- **Send yourself a sample of both:** `select private.start_email_run('https://YOUR-PROJECT-REF.supabase.co/functions/v1/coach-emails', 'sample');`
+- **See what went out:** `select created_at, result from public.email_runs order by created_at desc;`
+- **Stop them all:** `select cron.unschedule('coach-emails');`
+
+The counting rules live in both `app/app.js` and `supabase/functions/coach-emails/counting.ts`. If you change one, change the other.
 
 ## 11. Going live
 

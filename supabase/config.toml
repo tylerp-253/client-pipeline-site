@@ -22,3 +22,6 @@ verify_jwt = false
 
 [functions.playbook]
 verify_jwt = false
+
+[functions.coach-emails]
+verify_jwt = false

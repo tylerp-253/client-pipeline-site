@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Your emails, Pipeline Reps</title>
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,600..900&family=Public+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#F3F5F0;color:#10261D;font:17px/1.55 "Public Sans",Arial,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:100%;max-width:480px;background:#fff;border-radius:12px;padding:36px 32px}
+img{display:block;width:150px;height:auto;margin-bottom:28px}
+h1{font:800 32px/1.08 Archivo,Arial,sans-serif;letter-spacing:-.025em;margin:0 0 12px}
+p{margin:0 0 22px}
+button{font:700 17px "Public Sans",Arial,sans-serif;background:#0E6A48;color:#fff;border:0;border-radius:8px;padding:14px 22px;cursor:pointer}
+button:disabled{opacity:.6}
+a{color:#0E6A48}
+:focus-visible{outline:3px solid #EBCF86;outline-offset:3px}
+.more{margin:24px 0 0;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <img src="../img/logo.svg" alt="Pipeline Reps">
+  <h1 id="title">Your emails</h1>
+  <p id="text" aria-live="polite">This page needs JavaScript. You can also turn emails off in the app, under Billing.</p>
+  <button id="go" type="button" hidden></button>
+  <p class="more">You can change both emails any time <a href="./#billing">in the app, under Billing</a>.</p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  var URL_ = ((window.CP_CONFIG || {}).supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/coach-emails';
+  var q = new URLSearchParams(location.search), token = q.get('t') || '', kind = q.get('k'), on = true;
+  var name = { daily: 'weekday reminder', friday: 'Friday note' }[kind];
+  var title = document.getElementById('title'), text = document.getElementById('text'), go = document.getElementById('go');
+  if (!token || !name) { text.textContent = 'This link is missing something. Open the link from one of our emails, or change your emails in the app.'; return; }
+  function show() {
+    title.textContent = on ? 'Turn off the ' + name + '?' : 'The ' + name + ' is off';
+    text.textContent = on ? (kind === 'daily' ? "You won't get the morning list of who to write to. The app keeps it for you on the Today screen." : "You won't get the end of week note. Your numbers stay on the Results screen.") : "You won't get it anymore. Changed your mind? You can turn it back on.";
+    go.textContent = on ? 'Turn it off' : 'Turn it back on'; go.hidden = false;
+  }
+  go.addEventListener('click', function () {
+    go.disabled = true;
+    fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token, kind: kind, on: !on }) })
+      .then(function (r) { if (r.ok) { on = !on; show(); if (on) { title.textContent = 'The ' + name + ' is back on'; text.textContent = 'Good to have you back.'; go.textContent = 'Turn it off'; } }
+        else { title.textContent = "That link didn't work"; text.textContent = 'Sign in to the app and change it under Billing, or reply to any of our emails and Tyler will do it.'; go.hidden = true; } })
+      .catch(function () { text.textContent = "That didn't go through. Check your connection and try again."; })
+      .then(function () { go.disabled = false; });
+  });
+  show();
+})();
+</script>
+</body>
+</html>

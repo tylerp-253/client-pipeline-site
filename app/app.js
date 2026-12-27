@@ -86,7 +86,7 @@ let sb = null;
 const state = {
   phase: 'loading', user: null, profile: null, workspaces: [], wsId: null, prospects: [],
   open: null, view: '', toasts: [], menu: null, sheet: null, filter: 'all', q: '', touch: null, loadingWs: false, focusDrawer: false, busy: false, confirm: null, sentTo: '', adminRows: null, confirming: false,
-  setup: null, autoPlays: null, addMode: null, csv: null, people: null, picks: null, free: null, todayKey: null,
+  setup: null, autoPlays: null, addMode: null, csv: null, people: null, picks: null, free: null, todayKey: null, mail: null,
 };
 const queues = {};
 
@@ -191,6 +191,21 @@ async function loadProfile() {
   const { data, error } = await sb.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
   if (error) throw error;
   return data;
+}
+// Which emails they get. Their time zone comes from the browser, so the reminder lands in their morning.
+async function loadMail() {
+  const { data } = await sb.from('email_settings').select('user_id, daily, friday, timezone').eq('user_id', state.user.id).maybeSingle();
+  if (!data) return;
+  state.mail = data;
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* keep the saved one */ }
+  if (tz && tz !== data.timezone) saveMail({ timezone: tz });
+  if (state.view === 'billing') render();
+}
+async function saveMail(fields) {
+  const was = { ...state.mail }; Object.assign(state.mail, fields);
+  const { error } = await sb.from('email_settings').update(fields).eq('user_id', state.user.id);
+  if (!error) return true;
+  state.mail = was; return false;
 }
 async function loadWorkspaces() {
   const { data, error } = await sb.from('workspaces').select('*').order('created_at', { ascending: true });
@@ -523,6 +538,7 @@ async function loadAccount() {
   else {
     state.phase = 'app';
     if (state.people === null) loadFeatures();
+    loadMail();
     try { await loadWorkspaces(); } catch (e) { console.error(e); setNotice('Your workspaces could not be loaded. Refresh the page to try again.'); }
   }
   // Not in yet: they can still see their one free idea.
@@ -539,7 +555,7 @@ async function loadAccount() {
 async function signOut() {
   await sb.auth.signOut();
   sessionUid = null;
-  Object.assign(state, { user: null, profile: null, workspaces: [], wsId: null, prospects: [], adminRows: null, phase: 'signedout', sentTo: '', free: null, showPlans: false, view: '' });
+  Object.assign(state, { user: null, profile: null, workspaces: [], wsId: null, prospects: [], adminRows: null, phase: 'signedout', sentTo: '', free: null, mail: null, showPlans: false, view: '' });
   render();
 }
 
@@ -809,6 +825,7 @@ function userMenu(where) {
     box.appendChild(h('div', { class: 'menu', role: 'menu', style: where === 'side' ? 'bottom:calc(100% + 6px);left:0;right:0' : 'top:calc(100% + 8px);right:0' },
       h('p', { class: 'menu-head', text: email }),
       h('button', { type: 'button', role: 'menuitem', onclick: () => go('billing') }, icon('billing'), 'Billing'),
+      state.mail ? h('button', { type: 'button', role: 'menuitem', onclick: () => { go('billing'); $('mail')?.scrollIntoView({ block: 'center' }); } }, icon('mail'), 'Email reminders') : null,
       h('hr'),
       h('button', { type: 'button', role: 'menuitem', onclick: () => { state.menu = null; signOut(); } }, icon('logout'), 'Sign out')));
   }
@@ -1960,6 +1977,17 @@ function viewBilling() {
   } else {
     if (p.stripe_customer_id) out.appendChild(h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => openPortal() }, 'Manage billing'), h('span', { class: 'faint', text: 'See past invoices on Stripe.' })));
     out.appendChild(h('div', { class: 'plans' }, PLANS.map((pl) => planCard(pl, false))));
+  }
+  if (state.mail) {
+    const pick = (key, label, hint) => h('div', {}, h('label', { class: 'check', for: 'mail-' + key }, h('input', { type: 'checkbox', id: 'mail-' + key, checked: state.mail[key], onchange: async (ev) => {
+      const on = ev.currentTarget.checked;
+      if (await saveMail({ [key]: on })) setNotice('The ' + label.toLowerCase().replace('friday', 'Friday') + (on ? ' is on.' : ' is off.'), 'success');
+      else { setNotice('That could not be saved. Try again.'); render(); }
+    } }), label), h('p', { class: 'muted', style: 'padding-left:28px', text: hint }));
+    out.appendChild(h('div', { class: 'sheet', id: 'mail', style: 'max-width:640px' }, h('h2', { text: 'Emails to keep you going' }),
+      pick('daily', 'Weekday reminder', 'Who to write to today, at 7 in the morning. We skip it when nobody is due.'),
+      pick('friday', 'Friday note', 'How your week went and one thing to change, on Friday at 3.'),
+      h('p', { class: 'faint', text: 'Times are for ' + str(state.mail.timezone).split('/').pop().replace(/_/g, ' ') + ', from your browser.' })));
   }
   return out;
 }
