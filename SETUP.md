@@ -185,7 +185,7 @@ To launch: do steps 2 and 3 again in live mode, once the app's own live keys and
 People with access get a weekday reminder at 7 in the morning and a Friday note at 3, their own time. Nothing goes out unless this schedule is on. In the SQL Editor, with your own project's address:
 
 ```sql
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron;
 select cron.schedule('coach-emails', '12 * * * *',
   $$select private.start_email_run('https://YOUR-PROJECT-REF.supabase.co/functions/v1/coach-emails')$$);
